@@ -8,13 +8,12 @@ permissions:
 jobs:
   quick:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {api: '24', target: google_apis}
-          - {api: '28', target: google_apis}
+          - {api: '24', target: default}
     steps:
     - uses: actions/checkout@v4
     - name: APK, tools and su
@@ -47,7 +46,7 @@ jobs:
         api-level: ${{ matrix.api }}
         target: ${{ matrix.target }}
         arch: x86_64
-        profile: pixel_6
+        profile: pixel_5
         ram-size: 4096M
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio

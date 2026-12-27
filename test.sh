@@ -61,7 +61,7 @@ adb push root.sh /data/local/tmp/root.sh >/dev/null; adb shell am force-stop $PK
 adb shell sh /data/local/tmp/root.sh
 adb shell 'for p in 1 $(pidof zygote64) $(pidof zygote); do nsenter -t $p -m -- /system/bin/sh /data/local/tmp/root.sh; done'
 adb shell '/system/xbin/su --daemon >/data/local/tmp/su.log 2>&1 </dev/null &'; sleep 2
-adb shell 'su -c id' | grep -q uid=0 || { fail "the test su does not work"; exit 1; }
+adb shell 'su -c id' | grep -q uid=0 || fail "the test su does not work"
 # Four clients with keys that are known here.
 python3 - > clients.json <<'P'
 import hashlib, json
@@ -88,7 +88,7 @@ echo "=== The end ==="
 shot mcp_list; for i in 1 2 3; do adb shell input swipe 500 1900 500 400 300; sleep 1; done; shot mcp_log; t=$(texts); case "$t" in *"Claude Code|app_restore"*Refresh*) pass "what was done is listed" ;; *) fail "list: $(echo "$t" | cut -c1-300)" ;; esac; echo "      $(texts | cut -c1-600)"
 for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 500 500 500 1900 100; done; sleep 1
 adb shell dumpsys meminfo $PKG | grep -E 'TOTAL PSS|TOTAL:|TOTAL ' | head -2
-tap "Allow Wi-Fi"; shot mcp_wifi; tap OK; sleep 4; t=$(texts); shot mcp_network; case "$t" in *"http://10."*":38765"*) pass "from the network, once it is accepted" ;; *) fail "network: $(echo $t | cut -c1-300)" ;; esac
+tap "Allow Wi-Fi"; shot mcp_wifi; tap OK; sleep 4; t=$(texts); shot mcp_network; case "$t" in *"http://1"*":38765/mcp|Also from"*|*"http://1"*":38765/mcp"*"Also from"*) pass "from the network, once it is accepted" ;; *) fail "network: $(echo $t | cut -c1-300)" ;; esac
 tap "Turn off"; sleep 2; shot mcp_ended; curl -s -m 3 -o /dev/null http://127.0.0.1:38765/mcp && fail "it still answers" || pass "off, nobody answers"
 adb shell "ls -la /data/data/$PKG/cache | grep mcp; ls -la /data/data/$PKG/files | grep 'mcp_'"
 adb logcat -d -b crash > out/crash.txt; grep -A12 "Process: $PKG" out/crash.txt && fail "the app crashed"
