@@ -49,10 +49,11 @@ adb shell 'su -c id' | grep -q uid=0 || { fail "the test su does not work"; exit
 try() {
     adb shell pm uninstall lol.om.sample >/dev/null 2>&1
     adb shell am force-stop $PKG; sleep 1
-    adb shell "rm -f /data/local/tmp/ways; (for i in \$(seq 1 400); do ls /data/local/tmp | grep _install_ ; sleep 0.1; done > /data/local/tmp/ways 2>/dev/null) >/dev/null 2>&1 &"
+    : > ways.txt; timeout 60 adb shell "while :; do ls /data/local/tmp | grep _install_; sleep 0.05; done" > ways.txt 2>/dev/null &
+    local watcher=$!
     adb shell am start -W -n $MAIN -a android.intent.action.VIEW --es $PKG.extra.PATH_URI file:///storage/emulated/0/om_inst >/dev/null 2>&1; sleep 7; quiet
     tap sample.apk; sleep 5; shot "$1_dialog"; tap Install; sleep 9; shot "$1_after"
-    local ways; ways=$(adb shell cat /data/local/tmp/ways | tr -d '\r' | sed 's/om_\([a-z]*\)_install.*/\1/' | sort -u | tr '\n' ' ')
+    kill $watcher 2>/dev/null; wait $watcher 2>/dev/null; local ways; ways=$(tr -d '\r' < ways.txt | sed 's/om_\([a-z]*\)_install.*/\1/' | sort -u | tr '\n' ' ')
     local there=no; adb shell pm list packages lol.om.sample | grep -q sample && there=yes
     [ "$ways" = "$2" ] && { [ "$there" = yes ] || [ -z "$2" ]; } && pass "$1: installed with ${2:-the system}" || fail "$1: went by '$ways', installed $there: $(texts | cut -c1-300)"
 }
