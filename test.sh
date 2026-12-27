@@ -10,11 +10,12 @@ texts() { ui | grep -o ' text="[^"]*"' | cut -d'"' -f2 | grep . | tr '\n' '|'; }
 tap() { local p; p=$(ui | python3 -c '
 import re,sys
 for n in re.findall(r"<node [^>]*>", sys.stdin.read()):
-    if re.search(r" text=\"(?:%s)\"" % sys.argv[1], n):
+    if re.search(r" text=\"(?:%s)\"" % sys.argv[1], n, re.I):
         a,b,c,d=map(int,re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"",n).groups()); print((a+c)//2,(b+d)//2); break
 ' "$1"); [ -n "$p" ] && adb shell input tap $p && sleep 1.5; }
 adb root; adb wait-for-device; sleep 3
 adb install -r -t apks/app-debug.apk || fail install
+adb shell settings put global hide_error_dialogs 1
 for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p >/dev/null 2>&1; done
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
 bash split-e2e.sh out/split || FAILED=1
@@ -36,11 +37,12 @@ adb shell sh /data/local/tmp/root.sh
 adb shell 'for p in 1 $(pidof zygote64) $(pidof zygote); do nsenter -t $p -m -- /system/bin/sh /data/local/tmp/root.sh; done'
 adb shell '/system/xbin/su --daemon >/data/local/tmp/su.log 2>&1 </dev/null &'; sleep 2
 adb shell 'su -c id' | grep -q uid=0 || { fail "the test su does not work"; exit 1; }
-open_db; tap "(?i)request root|(?i).*root.*" ; sleep 4; shot sdb_root; t=$(texts)
+open_db; tap "request root"; sleep 4; shot sdb_root; t=$(texts)
 case "$t" in *"Read only"*) fail "with root it is still read only: $t" ;; *) pass "with root it can be changed" ;; esac
 db() { # db <extra> <value>: the line that the change leaves in the log
-    adb logcat -c; adb shell "am start -n $MAIN --es SHOW_DEMO_DIALOG settings_database --es DEMO_SDB_TAB '$3' --es $1 '$2'" >/dev/null 2>&1
-    for _ in $(seq 1 30); do adb logcat -d -s OMSettingsDb | grep -q "write " && break; sleep 0.5; done
+    local b; adb shell am force-stop $PKG; sleep 1; b=$(adb logcat -d -s OMSettingsDb | grep -c "write ")
+    adb shell "am start -n $MAIN --es SHOW_DEMO_DIALOG settings_database --es DEMO_SDB_TAB '$3' --es $1 '$2'" >/dev/null 2>&1
+    for _ in $(seq 1 30); do [ "$(adb logcat -d -s OMSettingsDb | grep -c "write ")" -gt "$b" ] && break; sleep 0.5; done
     adb logcat -d -s OMSettingsDb | grep "write " | tail -1 | sed 's/.*write //' | tr -d '\r'
 }
 get() { adb shell settings get $1 $2 | tr -d '\r'; }
@@ -62,10 +64,10 @@ l=$(db DEMO_SDB_RESTORE secure/om_test secure); echo "      $l"
 adb shell settings list secure | grep -q om_test && fail "om_test is still there" || pass "restoring a setting that did not exist deletes it"
 # By hand: search, tap, type and save.
 adb shell am force-stop $PKG; sleep 1
-adb shell am start -n $MAIN --es SHOW_DEMO_DIALOG settings_database --es DEMO_SDB_TAB system --es DEMO_SDB_QUERY "screen timeout" >/dev/null 2>&1; sleep 7
-shot sdb_search; tap screen_off_timeout; shot sdb_edit
+adb shell am start -n $MAIN --es SHOW_DEMO_DIALOG settings_database --es DEMO_SDB_TAB system --es DEMO_SDB_QUERY timeout >/dev/null 2>&1; sleep 7
+shot sdb_search; tap screen_off_timeout; tap "i understand"; shot sdb_edit
 adb shell input keyevent KEYCODE_MOVE_END; for _ in 1 2 3 4 5 6 7 8 9 10; do adb shell input keyevent KEYCODE_DEL; done
-adb shell input text 45000; sleep 1; shot sdb_typed; tap "(?i)save"; sleep 3; shot sdb_saved
+adb shell input text 45000; sleep 1; shot sdb_typed; tap "save"; sleep 3; shot sdb_saved
 [ "$(get system screen_off_timeout)" = 45000 ] && pass "typed by hand: search, tap, 45000, Save" || fail "by hand: $(get system screen_off_timeout) · $(texts)"
 adb logcat -d -b crash > out/crash.txt; grep -A12 "Process: $PKG" out/crash.txt && fail "the app crashed"
 [ $FAILED = 0 ] && echo "RESULT: ALL PASSED" || { echo "RESULT: FAILED"; exit 1; }

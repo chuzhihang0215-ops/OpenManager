@@ -30,23 +30,33 @@ want=$(sums "$W/tree"); mkdir "$W/in"
     7z a -bd -v200k "$W/in/seven.7z" . && 7z a -bd -tzip -v200k "$W/in/numbered.zip" . \
         && zip -q -r -s 200k "$W/in/disks.zip" . \
         && rar a -r -idq -v200k "$W/in/parts.rar" . && rar a -r -idq -s -v200k "$W/in/solid.rar" . \
-        && rar a -r -idq -v200k -vn "$W/in/old.rar" .
+        && rar a -r -idq -v200k "$W/old.rar" .
 ) >"$OUT/make.txt" 2>&1 || fail "the test archives could not be made (see make.txt)"
-mkdir "$W/in/gone" "$W/in/short"
+# RAR 7 no longer writes the old names (.rar, .r00, .r01…): the volumes are the same.
+n=-1
+for f in "$W"/old.part*.rar; do
+    if [ $n -lt 0 ]; then mv "$f" "$W/in/old.rar"; else mv "$f" "$W/in/old.r$(printf %02d $n)"; fi; n=$((n + 1))
+done
+mkdir "$W/in/gone" "$W/in/short" "$W/in/tap"
+cp "$W"/in/seven.7z.* "$W"/in/disks.z* "$W"/in/parts.part*.rar "$W/in/tap/"
 cp "$W"/in/seven.7z.* "$W/in/gone/"; rm "$W/in/gone/seven.7z.002"
 cp "$W"/in/parts.part*.rar "$W/in/short/"; rm "$(ls "$W"/in/short/*.rar | tail -1)"
 (cd "$W/in" && ls -R) > "$OUT/files.txt"
 first() { (cd "$W/in" && ls | grep -E "$1" | head -1); }
+# A slow emulator: "Pixel Launcher is not responding" would cover the app.
+adb shell settings put global hide_error_dialogs 1
 adb shell rm -rf $D; adb push "$W/in" $D >/dev/null
 
+answers() { adb logcat -d 2>/dev/null | grep -E "OMExtract *: engine=.*(code=0|onepass)|System.err.*: java.*(FileSystemException|IOException|ArchiveException):"; }
 # extract <file>: the job of the menu's Extract; prints the engine's line or the error.
 extract() {
     adb shell "rm -rf $D/out; mkdir -p $D/out"
-    adb logcat -c
+    # logcat -c does not always clear: only a line after the ones already there counts.
+    local before; before=$(answers | wc -l)
     adb shell am start -n "$MAIN" --es DEMO_EXTRACT "/storage/emulated/0/om_split/$1" --es DEMO_EXTRACT_TO "/storage/emulated/0/om_split/out" >/dev/null 2>&1
     local line
     for _ in $(seq 1 120); do
-        line=$(adb logcat -d 2>/dev/null | grep -E "OMExtract *: engine=.*(code=0|onepass)|System.err.*(FileSystemException|IOException|ArchiveException):" | head -1)
+        line=$(answers | tail -n +$((before + 1)) | head -1)
         [ -n "$line" ] && break
         sleep 0.5
     done
@@ -71,10 +81,9 @@ line=$(extract gone/seven.7z.001)
 echo "$line" | grep -q "seven.7z.002" && [ -z "$(adb shell ls $D/out | tr -d '\r')" ] \
     && pass "a part is missing: the message names it and nothing is written ($line)" || fail "missing part: $line"
 line=$(extract short/parts.part1.rar)
-last=$(ls "$W/in/short" | tail -1)
-shot split_short
-echo "      without its last part: $line" | tee -a "$OUT/split.txt"
-echo "$line" | grep -vq "^timeout" || fail "without its last part: no answer"
+last=$(ls "$W/in/short" | tail -1); sleep 1; shot split_short
+ui | tr '\n' ' ' | grep -q "the last one is $last" && pass "without its last part: the message says which is the last one found ($last)" \
+    || fail "without its last part: $line"
 
 # By hand: a tap on a part opens the archive like a folder.
 open_part() { # open_part <file> <shot>: the texts of the screen after the tap
@@ -95,7 +104,7 @@ for n in re.findall(r"<node [^>]*>", sys.stdin.read()):
     ui | grep -o ' text="[^"]*"' | cut -d'"' -f2 | grep . | tr '\n' '|'
 }
 for case in "seven.7z.001:open_7z" "disks.z01:open_z01" "$(first '^parts.*rar'):open_rar"; do
-    texts=$(open_part "" "${case%%:*}" "${case#*:}")
+    texts=$(open_part /tap "${case%%:*}" "${case#*:}")
     case "$texts" in *readme.txt*) pass "a tap on ${case%%:*} opens the archive" ;; *) fail "a tap on ${case%%:*}: $texts" ;; esac
 done
 texts=$(open_part /gone seven.7z.001 open_missing)
