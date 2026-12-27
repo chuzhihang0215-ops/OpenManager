@@ -85,7 +85,7 @@ adb shell input keyevent KEYCODE_HOME; sleep 2; ask two; shot mcp_headsup; adb s
 tap Allow; sleep 3; grep -q ANSWER two.out && ! there two && pass "allowed from the notification, it is" || { fail "allow: $(cat two.out) $(texts | cut -c1-500)"; }
 adb shell cmd statusbar collapse; screen; sleep 1; ask three; tap "Allow 15 min"; sleep 2; ask four; sleep 1; ! there three && ! there four && pass "15 minutes without asking" || fail "15 min: $(cat three.out four.out)"
 echo "=== The end ==="
-shot mcp_list; for i in 1 2 3; do adb shell input swipe 500 1900 500 400 300; sleep 1; done; shot mcp_log; t=$(texts); case "$t" in *"Claude Code|app_restore"*Refresh*) pass "what was done is listed" ;; *) fail "list: $(echo "$t" | cut -c1-300)" ;; esac; echo "      $(texts | cut -c1-600)"
+shot mcp_list; for i in 1 2 3; do adb shell input swipe 500 1900 500 400 300; sleep 1; done; shot mcp_log; t=$(texts); case "$t" in *" · Claude Code|"*"_"*Refresh*) pass "what was done is listed" ;; *) fail "list: $(echo "$t" | cut -c1-300)" ;; esac; echo "      $(texts | cut -c1-600)"
 for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 500 500 500 1900 100; done; sleep 1
 adb shell dumpsys meminfo $PKG | grep -E 'TOTAL PSS|TOTAL:|TOTAL ' | head -2
 tap "Allow Wi-Fi"; shot mcp_wifi; tap OK; sleep 4; t=$(texts); shot mcp_network; case "$t" in *"http://1"*":38765/mcp|Also from"*|*"http://1"*":38765/mcp"*"Also from"*) pass "from the network, once it is accepted" ;; *) fail "network: $(echo $t | cut -c1-300)" ;; esac
