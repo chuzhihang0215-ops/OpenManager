@@ -14,14 +14,24 @@ jobs:
       matrix:
         include:
           - {api: '29', target: google_apis}
+          - {api: '34', target: google_apis}
     steps:
     - uses: actions/checkout@v4
     - name: APK, tools and su
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        gh run download $(cat run.txt) -R uamo11/OpenManager -n OpenManager-debug.apk -D apks
-        gh run download $(cat run.txt) -R uamo11/OpenManager -n mcp-code -D code
+        # What a person gets: the published APK and the plugin of the store.
+        mkdir -p apks; gh release download v3.8.24 -R uamo11/OpenManager -p '*-debug.apk' -O apks/app-debug.apk
+        python3 - <<'P'
+        import hashlib, json, urllib.request
+        get = lambda u: urllib.request.urlopen(u, timeout=60).read()
+        r = json.loads(get('https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/registry.json'))
+        i = [x for x in r['tools'] if x['id'] == 'org.openmanager.mcp'][0]; b = get(i['downloadUrl'])
+        assert hashlib.sha256(b).hexdigest() == i['sha256'], 'another file'
+        for u in [i['iconUrl'], *i['screenshots']]: assert get(u)[:4] == b'\x89PNG', u
+        open('real.omplugin', 'wb').write(b); print('store ok', len(b), i['minVersionCode'])
+        P
         NDK=${ANDROID_NDK_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -1)}
         $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android23-clang -O2 -o su omsu.c
         B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); P=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -1)/android.jar
@@ -35,7 +45,7 @@ jobs:
         $B/zipalign -f 4 s/u.apk apks2/sample.apk
         keytool -genkeypair -keystore s/k.jks -storepass android -keypass android -alias a -dname CN=test -keyalg RSA -validity 1000
         $B/apksigner sign --ks s/k.jks --ks-pass pass:android apks2/sample.apk
-        ls -l apks apks2 code su
+        ls -l apks apks2 su real.omplugin
     - name: Enable KVM
       run: |
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
