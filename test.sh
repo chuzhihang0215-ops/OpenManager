@@ -39,7 +39,11 @@ echo "=== The plugin and its screen ==="
 SCREEN=$PKG/me.zhanghai.android.files.extensions.OmPluginScreenActivity
 if [ -f real.omplugin ]; then cp real.omplugin plugin.omplugin; else (cd mcp && cp ../code/code.jar . && zip -q ../plugin.omplugin manifest.json code.jar); fi; ls -l plugin.omplugin
 adb shell mkdir -p /sdcard/om_tool /sdcard/om_mcp; adb push plugin.omplugin /sdcard/om_tool/ >/dev/null; adb shell 'echo true > /sdcard/om_tool/command.txt; echo 1 > /sdcard/om_tool/id.txt'
-adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG tool_run >/dev/null 2>&1; sleep 12; quiet
+# Until it says that it did it: the first start of a slow emulator can miss it.
+for _ in 1 2 3; do
+    adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG tool_run >/dev/null 2>&1; sleep 12; quiet
+    adb logcat -d -s OMToolE2E | grep -q "run end" && break; echo "      the plugin was not installed yet"
+done
 adb logcat -d -s OMToolE2E | tail -5
 screen() { adb shell am start -W -n $SCREEN --es "$EXTRA" org.openmanager.mcp >/dev/null 2>&1; sleep 4; quiet; }
 EXTRA=$(cat extra.txt); screen; shot mcp_off; t=$(texts); case "$t" in *"Lets an AI"*"Turn on"*) pass "its screen opens" ;; *) fail "screen: $t" ;; esac
