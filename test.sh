@@ -37,7 +37,7 @@ echo "=== App activity without root ==="
 watch() { adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG app_watch --es DEMO_WATCH_PACKAGE "$1" ${2:+--ez DEMO_WATCH_START true} >/dev/null 2>&1; for _ in 1 2 3 4 5 6; do sleep 4; quiet; case "$(texts)" in *"App activity"*) break ;; esac; done; }
 echo "=== The plugin and its screen ==="
 SCREEN=$PKG/me.zhanghai.android.files.extensions.OmPluginScreenActivity
-(cd mcp && cp ../code/code.jar . && zip -q ../plugin.omplugin manifest.json code.jar); ls -l plugin.omplugin
+if [ -f real.omplugin ]; then cp real.omplugin plugin.omplugin; else (cd mcp && cp ../code/code.jar . && zip -q ../plugin.omplugin manifest.json code.jar); fi; ls -l plugin.omplugin
 adb shell mkdir -p /sdcard/om_tool /sdcard/om_mcp; adb push plugin.omplugin /sdcard/om_tool/ >/dev/null; adb shell 'echo true > /sdcard/om_tool/command.txt; echo 1 > /sdcard/om_tool/id.txt'
 adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG tool_run >/dev/null 2>&1; sleep 12; quiet
 adb logcat -d -s OMToolE2E | tail -5
