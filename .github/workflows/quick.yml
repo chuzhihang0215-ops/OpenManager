@@ -26,7 +26,14 @@ jobs:
         wait
         NDK=${ANDROID_NDK_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -1)}
         $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android23-clang -O2 -o su omsu.c
-        ls -l apks su
+        gh release download v13.6.0 -R RikkaApps/Shizuku -p '*release.apk' -O shizuku.apk
+        B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); P=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -1)/android.jar
+        mkdir -p s/assets; head -c 25000000 /dev/urandom > s/assets/big.bin
+        echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="lol.om.sample" android:versionCode="1" android:versionName="1"><uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/><application android:label="Sample" android:hasCode="false"/></manifest>' > s/AndroidManifest.xml
+        $B/aapt2 link -o s/u.apk -I $P --manifest s/AndroidManifest.xml -A s/assets; $B/zipalign -f 4 s/u.apk sample.apk
+        keytool -genkeypair -keystore s/k.jks -storepass android -keypass android -alias a -dname CN=test -keyalg RSA -validity 1000
+        $B/apksigner sign --ks s/k.jks --ks-pass pass:android sample.apk
+        ls -l apks su shizuku.apk sample.apk
     - name: Enable KVM
       run: |
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
