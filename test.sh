@@ -28,52 +28,69 @@ for n in re.findall(r"<node [^>]*>", sys.stdin.read()):
         a,b,c,d=map(int,re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"",n).groups()); print((a+c)//2,(b+d)//2); break
 ' "$1"); [ -n "$p" ] && adb shell input tap $p && sleep 1.5; }
 adb root; adb wait-for-device; sleep 3
-adb install -r shizuku.apk && adb install -r -t apks/app-debug.apk || fail install
+adb install -r -t apks/app-debug.apk || fail install
 adb shell settings put global hide_error_dialogs 1
 for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p >/dev/null 2>&1; done
-adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
-adb shell mkdir -p /sdcard/om_inst; adb push sample.apk /sdcard/om_inst/ >/dev/null
+adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
+
+echo "=== App activity without root ==="
+watch() { adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG app_watch --es DEMO_WATCH_PACKAGE "$1" ${2:+--ez DEMO_WATCH_START true} >/dev/null 2>&1; for _ in 1 2 3 4 5 6; do sleep 4; quiet; case "$(texts)" in *"App activity"*) break ;; esac; done; }
+echo "=== The plugin and its screen ==="
+SCREEN=$PKG/me.zhanghai.android.files.extensions.OmPluginScreenActivity
+(cd mcp && cp ../code/code.jar . && zip -q ../plugin.omplugin manifest.json code.jar); ls -l plugin.omplugin
+adb shell mkdir -p /sdcard/om_tool /sdcard/om_mcp; adb push plugin.omplugin /sdcard/om_tool/ >/dev/null; adb shell 'echo true > /sdcard/om_tool/command.txt; echo 1 > /sdcard/om_tool/id.txt'
+adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG tool_run >/dev/null 2>&1; sleep 12; quiet
+adb logcat -d -s OMToolE2E | tail -5
+screen() { adb shell am start -W -n $SCREEN --es "$EXTRA" org.openmanager.mcp >/dev/null 2>&1; sleep 4; quiet; }
+EXTRA=$(cat extra.txt); screen; shot mcp_off; t=$(texts); case "$t" in *"Lets an AI"*"Turn on"*) pass "its screen opens" ;; *) fail "screen: $t" ;; esac
+tap "Turn on"; sleep 4; shot mcp_add; t=$(texts); case "$t" in *"Add an assistant"*Terminal*) pass "it asks who will connect" ;; *) fail "add: $t" ;; esac
+adb shell input swipe 500 1700 500 900 300; sleep 1; shot mcp_add_end; echo "      $(texts | cut -c1-700)"
+tap OK; sleep 3; shot mcp_key; t=$(texts); case "$t" in *"Copy it now"*"adb forward"*"Copy for Claude Code"*) pass "the key is given once" ;; *) fail "key: $t" ;; esac
+tap "Copy for Claude Code"; tap OK; sleep 2; shot mcp_on; t=$(texts); case "$t" in *"127.0.0.1:38765"*"Claude Code"*) pass "it is on" ;; *) fail "on: $t" ;; esac
+adb shell ss -ltn 2>/dev/null | grep 38765
+F=/data/data/$PKG/no_backup/om_mcp.json; adb pull $F out/store.json >/dev/null; grep -q '"key":"[0-9a-f]\{64\}"' out/store.json && ! grep -q '"om_' out/store.json && pass "only the hash of the key is kept" || fail "store: $(cat out/store.json)"
+adb shell dumpsys notification | grep -A3 "pkg=$PKG" | head -8
+
+echo "=== With root ==="
 adb shell cp /system/xbin/su /data/local/tmp/realsu; adb shell setenforce 0; adb push su /data/local/tmp/omsu >/dev/null
 cat > root.sh <<'R'
 [ -f /system/xbin/su ] && cmp -s /system/xbin/su /data/local/tmp/omsu && exit 0
 mount -t tmpfs -o mode=755 tmpfs /system/xbin && cp /data/local/tmp/omsu /system/xbin/su && chmod 755 /system/xbin/su
 R
-adb push root.sh /data/local/tmp/root.sh >/dev/null
+adb push root.sh /data/local/tmp/root.sh >/dev/null; adb shell am force-stop $PKG
 adb shell sh /data/local/tmp/root.sh
 adb shell 'for p in 1 $(pidof zygote64) $(pidof zygote); do nsenter -t $p -m -- /system/bin/sh /data/local/tmp/root.sh; done'
 adb shell '/system/xbin/su --daemon >/data/local/tmp/su.log 2>&1 </dev/null &'; sleep 2
 adb shell 'su -c id' | grep -q uid=0 || { fail "the test su does not work"; exit 1; }
-
-
-# try <name> <expected>: opens the APK, taps Install and says which way it went, by the copy each one makes.
-try() {
-    adb shell pm uninstall lol.om.sample >/dev/null 2>&1
-    adb shell am force-stop $PKG; sleep 1
-    : > ways.txt; timeout 60 adb shell "while :; do ls /data/local/tmp | grep _install_; sleep 0.05; done" > ways.txt 2>/dev/null &
-    local watcher=$!
-    adb shell am start -W -n $MAIN -a android.intent.action.VIEW --es $PKG.extra.PATH_URI file:///storage/emulated/0/om_inst >/dev/null 2>&1; sleep 7; quiet
-    tap sample.apk; sleep 5; shot "$1_dialog"; tap Install; sleep 9; shot "$1_after"
-    kill $watcher 2>/dev/null; wait $watcher 2>/dev/null; local ways; ways=$(tr -d '\r' < ways.txt | sed 's/om_\([a-z]*\)_install.*/\1/' | sort -u | tr '\n' ' ')
-    local there=no; adb shell pm list packages lol.om.sample | grep -q sample && there=yes
-    [ "$ways" = "$2" ] && { [ "$there" = yes ] || [ -z "$2" ]; } && pass "$1: installed with ${2:-the system}" || fail "$1: went by '$ways', installed $there: $(texts | cut -c1-300)"
-}
-echo "=== Only root ==="
-try only_root "root "
-echo "=== Shizuku and root ==="
-adb shell pm grant $PKG moe.shizuku.manager.permission.API_V23 && echo "      permission granted"
-lib=$(adb shell pm path moe.shizuku.privileged.api | tr -d '\r' | sed -n 's/^package:\(.*\)\/base.apk/\1/p')
-adb shell "/data/local/tmp/realsu 2000 $lib/lib/x86_64/libshizuku.so" 2>&1 | tail -4 | sed 's/^/      /'; sleep 4
-adb shell ps -A | grep shizuku | sed 's/^/      /'
-try both "shizuku "
-echo "=== Both, with only Use root turned on in Settings ==="
-adb shell am force-stop $PKG; f=/data/data/$PKG/shared_prefs/${PKG}_preferences.xml
-adb shell "sed 's#</map>#<boolean name=\"key_use_root_install\" value=\"true\" /></map>#' $f > /data/local/tmp/p.xml && cat /data/local/tmp/p.xml > $f"; adb shell grep -c key_use_root_install $f
-try prefers_root "root "
-echo "=== Python ==="
-printf 'with open("/sdcard/om_inst/out.txt", "w") as f:\n    f.write("PY " + str(6 * 7))\nwith open("/sdcard/om_inst/out.txt") as f:\n    print(f.read())\n' > hello.py; adb push hello.py /sdcard/om_inst/ >/dev/null
-py=$(adb shell 'pm path com.y.om' | tr -d '\r' | sed -n 's/^package:\(.*\)\/base.apk/\1/p')/lib/x86_64/libom_py.so
-adb shell "n=0; for i in \$(seq 1 300); do [ \"\$($py /sdcard/om_inst/hello.py 2>&1)\" = 'PY 42' ] || n=\$((n+1)); done; echo \$n" > py.txt; echo "      failures of 300: $(cat py.txt)"
-[ "$(tr -d '\r\n' < py.txt)" = 0 ] && pass "300 runs of a script that writes a text file" || fail "Python: $(adb shell $py /sdcard/om_inst/hello.py 2>&1 | head -3)"
-adb shell rm -rf /sdcard/om_inst
-adb logcat -d > out/log.txt; adb logcat -d -b crash > out/crash.txt; grep -A12 "Process: $PKG" out/crash.txt && fail "the app crashed"
+# Four clients with keys that are known here.
+python3 - > clients.json <<'P'
+import hashlib, json
+G = 'FILES APPS CODE DATA TERMINAL SYSTEM NETWORK KERNEL'.split()
+def c(k, v, root, asks): return {'id': k, 'name': 'Test ' + k, 'key': hashlib.sha256(k.encode()).hexdigest(), 'access': {g: v for g in G}, 'root': root, 'asks': asks}
+print(json.dumps({'network': False, 'clients': [c('full', 'CHANGE', True, False), c('see', 'READ', False, True), c('noroot', 'CHANGE', False, False), c('asks', 'CHANGE', False, True)]}))
+P
+u=$(adb shell stat -c %u:%g $F | tr -d '\r'); adb push clients.json /data/local/tmp/ >/dev/null; adb shell "cp /data/local/tmp/clients.json $F; chown $u $F"
+adb push apks2/sample.apk /sdcard/om_mcp/ >/dev/null; python3 -c "
+import sqlite3; d=sqlite3.connect('d.db'); d.execute('create table t(a integer,b text)'); d.executemany('insert into t values(?,?)',[(1,'xyz'),(2,'zz')]); d.commit()"; adb push d.db /sdcard/om_mcp/ >/dev/null
+screen; tap "Turn on"; sleep 4; adb forward tcp:38765 tcp:38765
+python3 mcp/client.py base files data code system many noroot || FAILED=1
+echo "=== Official client ==="
+(cd mcp && npm i --ignore-scripts --silent >/dev/null 2>&1; node official.mjs) || fail "official client"
+echo "=== What is asked ==="
+ask() { adb shell "echo x > /sdcard/om_mcp/$1.txt"; python3 mcp/client.py delete "/sdcard/om_mcp/$1.txt" > $1.out 2>&1 & sleep 5; }
+there() { adb shell "[ -e /sdcard/om_mcp/$1.txt ] && echo yes" | grep -q yes; }
+screen; ask one; shot mcp_ask; t=$(texts); case "$t" in *"wants to: delete"*one.txt*) pass "it is asked on its screen" ;; *) fail "ask: $t" ;; esac
+tap Block; sleep 2; grep -q REFUSED one.out && there one && pass "blocked, it is not deleted" || fail "block: $(cat one.out)"
+adb shell input keyevent KEYCODE_HOME; sleep 2; ask two; shot mcp_headsup; adb shell cmd statusbar expand-notifications; sleep 3; shot mcp_notification
+tap Allow; sleep 3; grep -q ANSWER two.out && ! there two && pass "allowed from the notification, it is" || { fail "allow: $(cat two.out) $(texts | cut -c1-500)"; }
+adb shell cmd statusbar collapse; screen; sleep 1; tap Allow; ask three; tap "15 min without asking"; sleep 2; ask four; sleep 1; ! there three && ! there four && pass "15 minutes without asking" || fail "15 min: $(cat three.out four.out)"
+echo "=== The end ==="
+shot mcp_list; adb shell input swipe 500 1900 500 500 300; sleep 1; adb shell input swipe 500 1900 500 500 300; sleep 1; shot mcp_log; echo "      $(texts | cut -c1-600)"
+adb shell input swipe 500 500 500 1900 200; adb shell input swipe 500 500 500 1900 200; adb shell input swipe 500 500 500 1900 200; sleep 1
+adb shell dumpsys meminfo $PKG | grep -E 'TOTAL PSS|TOTAL:|TOTAL ' | head -2
+tap "Allow Wi-Fi"; shot mcp_wifi; tap OK; sleep 4; t=$(texts); shot mcp_network; case "$t" in *"http://10."*":38765"*) pass "from the network, once it is accepted" ;; *) fail "network: $(echo $t | cut -c1-300)" ;; esac
+tap "Turn off"; sleep 2; shot mcp_ended; curl -s -m 3 -o /dev/null http://127.0.0.1:38765/mcp && fail "it still answers" || pass "off, nobody answers"
+adb shell "ls -la /data/data/$PKG/cache | grep mcp; ls -la /data/data/$PKG/files | grep 'mcp_'"
+adb logcat -d -b crash > out/crash.txt; grep -A12 "Process: $PKG" out/crash.txt && fail "the app crashed"
+adb logcat -d | grep -E 'AndroidRuntime|NoSuchMethod|NoClassDef|VerifyError' | grep -v 'uiautomator\|com.android.commands' | head
 [ $FAILED = 0 ] && echo "RESULT: ALL PASSED" || { echo "RESULT: FAILED"; exit 1; }

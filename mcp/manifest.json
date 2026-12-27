@@ -1,0 +1,1 @@
+{"format": "omplugin", "schemaVersion": 1, "id": "org.openmanager.mcp", "name": "MCP server", "version": "1.0.0", "author": "uamo11", "category": "AI", "minVersionCode": 262, "code": "mcp", "description": "d", "permissions": [], "actions": []}

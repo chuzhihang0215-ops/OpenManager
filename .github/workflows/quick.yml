@@ -22,18 +22,22 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        gh run download $(cat run.txt) -R uamo11/OpenManager -n OpenManager-debug.apk -D apks & 
-        wait
+        gh run download $(cat run.txt) -R uamo11/OpenManager -n OpenManager-debug.apk -D apks
+        gh run download $(cat run.txt) -R uamo11/OpenManager -n mcp-code -D code
         NDK=${ANDROID_NDK_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -1)}
         $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android23-clang -O2 -o su omsu.c
-        gh release download v13.6.0 -R RikkaApps/Shizuku -p '*release.apk' -O shizuku.apk
         B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); P=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -1)/android.jar
-        mkdir -p s/assets; head -c 25000000 /dev/urandom > s/assets/big.bin
-        echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="lol.om.sample" android:versionCode="1" android:versionName="1"><uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/><application android:label="Sample" android:hasCode="false"/></manifest>' > s/AndroidManifest.xml
-        $B/aapt2 link -o s/u.apk -I $P --manifest s/AndroidManifest.xml -A s/assets; $B/zipalign -f 4 s/u.apk sample.apk
+        mkdir -p s/res/values s/cls s/dex apks2
+        echo '<resources><string name="hello">resource hello</string><string name="app">Sample</string></resources>' > s/res/values/strings.xml
+        echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="lol.om.sample" android:versionCode="1" android:versionName="1"><uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/><uses-permission android:name="android.permission.CAMERA"/><application android:label="@string/app"><activity android:name=".Main" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>' > s/AndroidManifest.xml
+        $B/aapt2 compile --dir s/res -o s/res.zip
+        $B/aapt2 link -o s/u.apk -I $P --manifest s/AndroidManifest.xml s/res.zip
+        javac -source 8 -target 8 -cp $P -d s/cls mcp/Main.java
+        $B/d8 --min-api 24 --lib $P --output s/dex $(find s/cls -name '*.class'); (cd s/dex && zip -q ../u.apk classes.dex)
+        $B/zipalign -f 4 s/u.apk apks2/sample.apk
         keytool -genkeypair -keystore s/k.jks -storepass android -keypass android -alias a -dname CN=test -keyalg RSA -validity 1000
-        $B/apksigner sign --ks s/k.jks --ks-pass pass:android sample.apk
-        ls -l apks su shizuku.apk sample.apk
+        $B/apksigner sign --ks s/k.jks --ks-pass pass:android apks2/sample.apk
+        ls -l apks apks2 code su
     - name: Enable KVM
       run: |
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
