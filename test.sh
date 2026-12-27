@@ -62,15 +62,15 @@ tap "Open app"; sleep 10; shot clock
 # Back with the recents button twice, as a person does.
 adb shell "input keyevent KEYCODE_APP_SWITCH; sleep 1.5; input keyevent KEYCODE_APP_SWITCH"; sleep 4; quiet; t=$(texts)
 shot watch_all; echo "      all: $(echo "$t" | cut -c1-900)"
-case "$t" in *"$CLOCK"*) pass "its files are listed" ;; *) fail "no files of the clock" ;; esac
 tap Files; sleep 2; shot watch_files; echo "      files: $(texts | cut -c1-600)"
 tap Services; sleep 2; shot watch_services; t=$(texts); echo "      services: $(echo "$t" | cut -c1-900)"
 case "$t" in *IActivityManager.*|*IPackageManager.*|*IActivityTaskManager.*|*IWindowSession.*|*IServiceManager.*) pass "its services have their names" ;; *) fail "no services" ;; esac
-echo "$t" | grep -oE 'I[A-Za-z]+\.[a-z][A-Za-z]+' | sort -u | head -5 | sed 's/^/      method: /' | grep . && pass "and their methods" || fail "no names of methods"
+echo "$t" | grep -oE 'I[A-Za-z]+\.[a-z][A-Za-z]+' | sort -u | head -5 | sed 's/^/      method: /' | grep . && pass "and their methods" || fail "no names of methods"; adb pull /system/framework/framework.jar out/ >/dev/null 2>&1; python3 -c "import zipfile;print([(i.filename,i.compress_type) for i in zipfile.ZipFile(\"out/framework.jar\").infolist() if \"dex\" in i.filename])"; rm -f out/framework.jar
 tap Processes; sleep 2; shot watch_processes; echo "      processes: $(texts | cut -c1-500)"
 tap Network; sleep 2; shot watch_network; echo "      network: $(texts | cut -c1-300)"
 tap All; tap Stop; sleep 5; shot watch_stopped; t=$(texts); case "$t" in *"Stopped."*) pass "it stops" ;; *) fail "stop: $(echo "$t" | cut -c1-300)" ;; esac
 [ "$(engine)" = 0 ] && [ "$(probes)" = 0 ] && pass "no engine and no probe left" || fail "left: $(engine) engines, $(probes) probes"
+tap Files; tap Search; adb shell input text $CLOCK; sleep 2; shot watch_search; t=$(texts); case "$t" in *"/data/"*"$CLOCK"*Opens*) pass "its files are listed and can be searched" ;; *) fail "no files of the clock: $(echo "$t" | cut -c1-400)" ;; esac
 # A known file, by an app of its own, with an app that is killed meanwhile.
 u=$(adb shell pm list packages -U $CLOCK | tr -d '\r' | sed -n "s/^package:$CLOCK uid://p" | head -1)
 watch $CLOCK start; sleep 5; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell "kill -9 \$(pidof $PKG)"; sleep 1
