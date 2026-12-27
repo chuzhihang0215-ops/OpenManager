@@ -138,7 +138,7 @@ def system():
     check('setting_list', lambda: call('setting_list', table='global', query='om_mcp'), '7'); call('setting_write', table='global', name='om_mcp_test')
     img = check('screen_capture', lambda: call('screen_capture'), lambda c: c['type'] == 'image' and len(c['data']) > 3000)
     open('out/capture_by_tool', 'wb').write(base64.b64decode(img['data']))
-    check('app_watch_start', lambda: call('app_watch_start', package=S)); time.sleep(4)
+    check('app_watch_start', lambda: call('app_watch_start', package=S), 'Now use it')
     call('app_control', package=S, action='force_stop'); adb('am', 'start', '-n', S + '/.Main'); time.sleep(5)
     check('app_watch_read', lambda: call('app_watch_read', query='om_sample'), 'om_sample.txt')
     check('app_watch_stop', lambda: call('app_watch_stop', forget=True))
