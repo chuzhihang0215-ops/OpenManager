@@ -34,7 +34,7 @@ for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE POST_NOTIFICATIONS; do adb
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
 
 echo "=== App activity without root ==="
-watch() { adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG app_watch --es DEMO_WATCH_PACKAGE "$1" ${2:+--ez DEMO_WATCH_START true} >/dev/null 2>&1; sleep 7; quiet; }
+watch() { adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG app_watch --es DEMO_WATCH_PACKAGE "$1" ${2:+--ez DEMO_WATCH_START true} >/dev/null 2>&1; for _ in 1 2 3 4 5 6; do sleep 4; quiet; case "$(texts)" in *"App activity"*) break ;; esac; done; }
 APP=com.android.settings
 watch $APP; shot watch_intro; t=$(texts); case "$t" in *"Press Start"*) pass "it explains what it does" ;; *) fail "intro: $t" ;; esac
 tap Start; sleep 5; shot watch_noroot; t=$(texts); case "$t" in *"It needs root"*) pass "without root it says so" ;; *) fail "no root: $t" ;; esac
@@ -55,9 +55,26 @@ engine() { adb shell 'ps -A | grep -c libomkernel' | tr -d '\r'; }
 probes() { adb shell 'cat /sys/kernel/tracing/kprobe_events /sys/kernel/debug/tracing/kprobe_events 2>/dev/null | grep -c aya_' | tr -d '\r'; }
 # The clock is an app of its own user: nobody else is in its list.
 CLOCK=$(adb shell pm list packages | tr -d '\r' | sed -n 's/^package:\(com.*deskclock\)$/\1/p' | head -1); echo "      clock: $CLOCK"
+watch $CLOCK start; sleep 6; t=$(texts); echo "      $(echo "$t" | cut -c1-300)"
+case "$t" in *Watching*) pass "with root it is watching" ;; *) fail "not watching: $t" ;; esac
+[ "$(engine)" = 1 ] && pass "one engine is running" || fail "engines: $(engine)"
+tap "Open app"; sleep 10; shot clock
+# Back with the recents button twice, as a person does.
+adb shell "input keyevent KEYCODE_APP_SWITCH; sleep 1.5; input keyevent KEYCODE_APP_SWITCH"; sleep 4; quiet; t=$(texts)
+shot watch_all; echo "      all: $(echo "$t" | cut -c1-900)"
+tap Files; sleep 2; shot watch_files; echo "      files: $(texts | cut -c1-600)"
+tap Services; sleep 2; shot watch_services; t=$(texts); echo "      services: $(echo "$t" | cut -c1-900)"
+case "$t" in *IActivityManager.*|*IPackageManager.*|*IActivityTaskManager.*|*IWindowSession.*|*IServiceManager.*) pass "its services have their names" ;; *) fail "no services" ;; esac
+echo "$t" | grep -oE 'I[A-Za-z]+\.[a-z][A-Za-z]+' | sort -u | head -5 | sed 's/^/      method: /' | grep . && pass "and their methods" || fail "no names of methods"; adb pull /system/framework/framework.jar out/ >/dev/null 2>&1; python3 -c "import zipfile;print([(i.filename,i.compress_type) for i in zipfile.ZipFile(\"out/framework.jar\").infolist() if \"dex\" in i.filename])"; rm -f out/framework.jar
+tap Processes; sleep 2; shot watch_processes; echo "      processes: $(texts | cut -c1-500)"
+tap Network; sleep 2; shot watch_network; echo "      network: $(texts | cut -c1-300)"
+tap All; tap Stop; sleep 5; shot watch_stopped; t=$(texts); case "$t" in *"Stopped."*) pass "it stops" ;; *) fail "stop: $(echo "$t" | cut -c1-300)" ;; esac
+[ "$(engine)" = 0 ] && [ "$(probes)" = 0 ] && pass "no engine and no probe left" || fail "left: $(engine) engines, $(probes) probes"
+tap Files; tap Search; adb shell input text $CLOCK; sleep 2; shot watch_search; t=$(texts); case "$t" in *"/data/"*"$CLOCK"*Opens*) pass "its files are listed and can be searched" ;; *) fail "no files of the clock: $(echo "$t" | cut -c1-400)" ;; esac
 # A known file, by an app of its own, with an app that is killed meanwhile.
 u=$(adb shell pm list packages -U $CLOCK | tr -d '\r' | sed -n "s/^package:$CLOCK uid://p" | head -1)
-watch $CLOCK start; sleep 5; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell "kill -9 \$(pidof $PKG)"; sleep 1
+# Started by hand: after the restart the file list would repeat the order to start of the test.
+watch $CLOCK; tap Start; sleep 6; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell "kill -9 \$(pidof $PKG)"; sleep 1
 adb shell pidof $PKG >/dev/null && echo "      (the app is alive again)"
 adb shell "/data/local/tmp/realsu $u sh -c 'cat /data/local/tmp/om-known-file; mkdir /data/local/tmp/om-known-folder'" >/dev/null 2>&1; sleep 2
 f=/data/data/$PKG/no_backup/om_app_watch.jsonl; adb shell ls -l $f; adb shell cat $f > out/watch.jsonl
@@ -72,7 +89,14 @@ case "$t" in *Watching*om-known-folder*) pass "with the app killed meanwhile, it
 adb shell input keyevent KEYCODE_BACK; from=$(date +%s); while [ "$(engine)" != 0 ] || adb shell "[ -e $f ]"; do [ $(($(date +%s) - from)) -lt 25 ] || break; sleep 0.3; done; took=$(($(date +%s) - from)); shot watch_left
 [ "$(engine)" = 0 ] && ! adb shell "[ -e $f ]" && [ $took -le 4 ] && pass "leaving the screen stops it and deletes the list ($took s)" || { fail "after leaving, $took s: $(engine) engines, $(adb shell ls $f)"; adb shell dumpsys activity activities | grep -E 'Hist |mFinishing|state=' | head -20; }
 [ "$(probes)" = 0 ] && pass "no probe left" || fail "probes left"
-adb logcat -d > out/log.txt; grep -E "wm_|OMAppWatch|libsu|AppWatch" out/log.txt | tail -20
-adb logcat -d -b events | grep -E "wm_(destroy|finish|on_destroy|on_paused|on_resume|pause|add_to_stopping)" | grep com.y.om | tail -25
+echo "=== Terminal from inside an archive ==="
+python3 -c "import zipfile; zipfile.ZipFile('t.zip','w').writestr('a.txt','a')"; adb shell mkdir -p /sdcard/om_term; adb push t.zip /sdcard/om_term/ >/dev/null
+adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $MAIN -a android.intent.action.VIEW --es $PKG.extra.PATH_URI file:///storage/emulated/0/om_term >/dev/null 2>&1; sleep 6; quiet
+tap t.zip; sleep 4; texts | grep -q a.txt || { tap "open|view"; sleep 3; }; shot term_archive; echo "      $(texts | cut -c1-200)"
+adb shell input tap 80 $(ui | python3 -c "
+import re,sys
+m=re.search(r'content-desc=\"[^\"]*(?:drawer|menu|navigation)[^\"]*\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',sys.stdin.read(),re.I); print((int(m[2])+int(m[4]))//2 if m else 140)"); sleep 2
+tap Terminal; sleep 6; shot term_open; t=$(texts); case "$t" in *PID*) pass "the terminal opens" ;; *) fail "terminal: $(echo "$t" | cut -c1-300)" ;; esac
+adb shell rm -rf /sdcard/om_term /data/local/tmp/om-known-folder
 adb logcat -d -b crash > out/crash.txt; grep -A12 "Process: $PKG" out/crash.txt && fail "the app crashed"
 [ $FAILED = 0 ] && echo "RESULT: ALL PASSED" || { echo "RESULT: FAILED"; exit 1; }
