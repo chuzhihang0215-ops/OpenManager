@@ -5,7 +5,7 @@ SDB=$PKG/me.zhanghai.android.files.appmanager.settingsdb.SettingsDatabaseActivit
 mkdir -p out; FAILED=0
 pass() { echo "PASS  $*"; }; fail() { echo "FAIL  $*"; FAILED=1; }
 shot() { adb exec-out screencap -p > "out/$1.png"; }
-ui() { adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; adb shell cat /data/local/tmp/ui.xml 2>/dev/null; }
+ui() { adb shell "rm -f /data/local/tmp/ui.xml; for i in 1 2 3; do uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; [ -s /data/local/tmp/ui.xml ] && break; done"; adb shell cat /data/local/tmp/ui.xml 2>/dev/null; }
 # The launcher of a slow emulator hangs and its dialog covers the app: closed, as a person would.
 quiet() {
     for _ in 1 2 3; do
@@ -40,7 +40,7 @@ watch $APP; shot watch_intro; t=$(texts); case "$t" in *"Press Start"*) pass "it
 tap Start; sleep 5; shot watch_noroot; t=$(texts); case "$t" in *"It needs root"*) pass "without root it says so" ;; *) fail "no root: $t" ;; esac
 
 echo "=== With root ==="
-adb shell setenforce 0; adb push su /data/local/tmp/omsu >/dev/null
+adb shell cp /system/xbin/su /data/local/tmp/realsu; adb shell setenforce 0; adb push su /data/local/tmp/omsu >/dev/null
 cat > root.sh <<'R'
 [ -f /system/xbin/su ] && cmp -s /system/xbin/su /data/local/tmp/omsu && exit 0
 mount -t tmpfs -o mode=755 tmpfs /system/xbin && cp /data/local/tmp/omsu /system/xbin/su && chmod 755 /system/xbin/su
@@ -58,9 +58,9 @@ CLOCK=$(adb shell pm list packages | tr -d '\r' | sed -n 's/^package:\(com.*desk
 watch $CLOCK start; sleep 6; t=$(texts); echo "      $(echo "$t" | cut -c1-300)"
 case "$t" in *Watching*) pass "with root it is watching" ;; *) fail "not watching: $t" ;; esac
 [ "$(engine)" = 1 ] && pass "one engine is running" || fail "engines: $(engine)"
-tap "Open app"; sleep 10; shot clock; adb shell input keyevent KEYCODE_BACK; sleep 2
-adb shell am start -n $MAIN --activity-reorder-to-front >/dev/null 2>&1; adb shell cmd activity task-supervisor >/dev/null 2>&1; sleep 3; quiet
-t=$(texts); case "$t" in *Watching*) ;; *) adb shell input keyevent KEYCODE_APP_SWITCH; sleep 3; adb shell input keyevent KEYCODE_APP_SWITCH; sleep 4; quiet; t=$(texts) ;; esac
+tap "Open app"; sleep 10; shot clock
+# Back with the recents button twice, as a person does.
+adb shell "input keyevent KEYCODE_APP_SWITCH; sleep 1.5; input keyevent KEYCODE_APP_SWITCH"; sleep 4; quiet; t=$(texts)
 shot watch_all; echo "      all: $(echo "$t" | cut -c1-900)"
 case "$t" in *"$CLOCK"*) pass "its files are listed" ;; *) fail "no files of the clock" ;; esac
 tap Files; sleep 2; shot watch_files; echo "      files: $(texts | cut -c1-600)"
@@ -73,7 +73,9 @@ tap All; tap Stop; sleep 5; shot watch_stopped; t=$(texts); case "$t" in *"Stopp
 [ "$(engine)" = 0 ] && [ "$(probes)" = 0 ] && pass "no engine and no probe left" || fail "left: $(engine) engines, $(probes) probes"
 # A known file, by an app of its own, with an app that is killed meanwhile.
 u=$(adb shell pm list packages -U $CLOCK | tr -d '\r' | sed -n "s/^package:$CLOCK uid://p" | head -1)
-watch $CLOCK start; sleep 5; adb shell am kill $PKG; adb shell "su $u sh -c 'cat /data/local/tmp/om-known-file; mkdir /data/local/tmp/om-known-folder'" >/dev/null 2>&1; sleep 2
+watch $CLOCK start; sleep 5; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell "kill -9 \$(pidof $PKG)"; sleep 1
+adb shell pidof $PKG >/dev/null && echo "      (the app is alive again)"
+adb shell "/data/local/tmp/realsu $u sh -c 'cat /data/local/tmp/om-known-file; mkdir /data/local/tmp/om-known-folder'" >/dev/null 2>&1; sleep 2
 f=/data/data/$PKG/no_backup/om_app_watch.jsonl; adb shell ls -l $f; adb shell cat $f > out/watch.jsonl
 grep -q '"path":"/data/local/tmp/om-known-file"' out/watch.jsonl && grep -q '"kind":"create_folder","path":"/data/local/tmp/om-known-folder"' out/watch.jsonl && pass "a known file and folder are seen" || fail "known file: $(head -c 600 out/watch.jsonl)"
 python3 - out/watch.jsonl <<'P' && pass "only that app is in the list, and all of it is JSON" || fail "others in the list"
@@ -81,6 +83,8 @@ import json,sys
 v=[json.loads(l) for l in open(sys.argv[1])]; print('     ',len(v),'lines, cannot see:',[k for k,x in v[0]['can_see'].items() if not x['seen']])
 raise SystemExit(len({e['uid'] for e in v if 'uid' in e})!=1)
 P
+adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG app_watch --es DEMO_WATCH_PACKAGE $CLOCK >/dev/null 2>&1; sleep 7; quiet; tap Files; sleep 2; shot watch_again; t=$(texts)
+case "$t" in *Watching*om-known-folder*) pass "with the app killed meanwhile, it goes on and nothing is lost" ;; *) fail "after being killed: $(echo "$t" | cut -c1-400)" ;; esac
 adb shell input keyevent KEYCODE_BACK; sleep 5
 [ "$(engine)" = 0 ] && ! adb shell "[ -e $f ]" && pass "leaving the screen stops it and deletes the list" || fail "after leaving: $(engine) engines, $(adb shell ls $f)"
 [ "$(probes)" = 0 ] && pass "no probe left" || fail "probes left"
