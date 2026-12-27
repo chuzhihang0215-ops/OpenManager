@@ -28,7 +28,7 @@ for n in re.findall(r"<node [^>]*>", sys.stdin.read()):
         a,b,c,d=map(int,re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"",n).groups()); print((a+c)//2,(b+d)//2); break
 ' "$1"); [ -n "$p" ] && adb shell input tap $p && sleep 1.5; }
 adb root; adb wait-for-device; sleep 3
-adb install -r -t apks/app-debug.apk || fail install
+for i in 1 2 3 4; do adb install -r -t apks/app-debug.apk && break; sleep 20; done; adb shell pm path $PKG | grep -q apk || fail install
 adb shell settings put global hide_error_dialogs 1
 for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p >/dev/null 2>&1; done
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
@@ -66,7 +66,7 @@ adb shell 'su -c id' | grep -q uid=0 || { fail "the test su does not work"; exit
 python3 - > clients.json <<'P'
 import hashlib, json
 G = 'FILES APPS CODE DATA TERMINAL SYSTEM NETWORK KERNEL'.split()
-def c(k, v, root, asks): return {'id': k, 'name': 'Test ' + k, 'key': hashlib.sha256(k.encode()).hexdigest(), 'access': {g: v for g in G}, 'root': root, 'asks': asks}
+def c(k, v, root, asks): return {'id': k, 'name': {'full': 'Claude Code', 'asks': 'OpenCode'}.get(k, 'Test ' + k), 'key': hashlib.sha256(k.encode()).hexdigest(), 'access': {g: v for g in G}, 'root': root, 'asks': asks}
 print(json.dumps({'network': False, 'clients': [c('full', 'CHANGE', True, False), c('see', 'READ', False, True), c('noroot', 'CHANGE', False, False), c('asks', 'CHANGE', False, True)]}))
 P
 u=$(adb shell stat -c %u:%g $F | tr -d '\r'); adb push clients.json /data/local/tmp/ >/dev/null; adb shell "cp /data/local/tmp/clients.json $F; chown $u $F"
@@ -83,10 +83,10 @@ screen; ask one; shot mcp_ask; t=$(texts); case "$t" in *"wants to: delete"*one.
 tap Block; sleep 2; grep -q REFUSED one.out && there one && pass "blocked, it is not deleted" || fail "block: $(cat one.out)"
 adb shell input keyevent KEYCODE_HOME; sleep 2; ask two; shot mcp_headsup; adb shell cmd statusbar expand-notifications; sleep 3; shot mcp_notification
 tap Allow; sleep 3; grep -q ANSWER two.out && ! there two && pass "allowed from the notification, it is" || { fail "allow: $(cat two.out) $(texts | cut -c1-500)"; }
-adb shell cmd statusbar collapse; screen; sleep 1; tap Allow; ask three; tap "15 min without asking"; sleep 2; ask four; sleep 1; ! there three && ! there four && pass "15 minutes without asking" || fail "15 min: $(cat three.out four.out)"
+adb shell cmd statusbar collapse; screen; sleep 1; ask three; tap "Allow 15 min"; sleep 2; ask four; sleep 1; ! there three && ! there four && pass "15 minutes without asking" || fail "15 min: $(cat three.out four.out)"
 echo "=== The end ==="
-shot mcp_list; adb shell input swipe 500 1900 500 500 300; sleep 1; adb shell input swipe 500 1900 500 500 300; sleep 1; shot mcp_log; echo "      $(texts | cut -c1-600)"
-adb shell input swipe 500 500 500 1900 200; adb shell input swipe 500 500 500 1900 200; adb shell input swipe 500 500 500 1900 200; sleep 1
+shot mcp_list; for i in 1 2 3; do adb shell input swipe 500 1900 500 400 300; sleep 1; done; shot mcp_log; t=$(texts); case "$t" in *"What they have done"*file_delete*) pass "what was done is listed" ;; *) fail "list: $(echo "$t" | cut -c1-300)" ;; esac; echo "      $(texts | cut -c1-600)"
+for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 500 500 500 1900 100; done; sleep 1
 adb shell dumpsys meminfo $PKG | grep -E 'TOTAL PSS|TOTAL:|TOTAL ' | head -2
 tap "Allow Wi-Fi"; shot mcp_wifi; tap OK; sleep 4; t=$(texts); shot mcp_network; case "$t" in *"http://10."*":38765"*) pass "from the network, once it is accepted" ;; *) fail "network: $(echo $t | cut -c1-300)" ;; esac
 tap "Turn off"; sleep 2; shot mcp_ended; curl -s -m 3 -o /dev/null http://127.0.0.1:38765/mcp && fail "it still answers" || pass "off, nobody answers"

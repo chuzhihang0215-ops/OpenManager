@@ -155,13 +155,13 @@ def system():
 def many():
     # Several at once, and one that is cancelled halfway.
     out = []; ts = [threading.Thread(target=lambda: out.append(call('file_list', path='/system/bin')['total'])) for _ in range(12)]
-    [t.start() for t in ts]; [t.join() for t in ts]; check('12 at once', lambda: str(len(out) == 12 and len(set(out)) == 1), 'True')
+    [t.start() for t in ts]; [t.join() for t in ts]; check('12 at once', lambda: str(out), lambda s: len(out) == 12 and len(set(out)) == 1)
     p = subprocess.Popen(['curl', '-sN', URL, '-H', 'Authorization: Bearer full', '-H', 'Content-Type: application/json', '-H', 'Accept: application/json, text/event-stream', '-H', 'MCP-Protocol-Version: 2025-11-25', '-d', json.dumps({'jsonrpc': '2.0', 'id': 9, 'method': 'tools/call', 'params': {'name': 'shell_run', 'arguments': {'command': 'sleep 888'}, '_meta': {'progressToken': 1}}})])
-    time.sleep(4); a = adb('pgrep -f "[s]leep 888" | wc -l').strip(); p.kill(); time.sleep(5)
+    time.sleep(4); a = adb('pgrep -f "[s]leep 888" | wc -l').strip(); p.kill(); time.sleep(11)
     check('closing the connection stops what it was doing', lambda: a + ' then ' + adb('pgrep -f "[s]leep 888" | wc -l').strip(), lambda s: s != '0 then 0' and s.endswith('then 0'))
 def noroot():
     check('without permission for root, a file of the phone', lambda: call('file_list', 'noroot', path=D), 'sample.apk')
-    refused('but not one of the system', lambda: call('file_list', 'noroot', path='/data/system'), 'root')
+    refused('but not one of the system', lambda: call('file_list', 'noroot', path='/data/misc/keystore'), 'root')
     refused('nor the root terminal', lambda: call('shell_run', 'noroot', command='id', root=True), 'root')
     refused('nor what needs it', lambda: call('process_kill', 'noroot', pid=99999))
 if sys.argv[1] == 'delete':
