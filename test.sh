@@ -76,7 +76,7 @@ u=$(adb shell pm list packages -U $CLOCK | tr -d '\r' | sed -n "s/^package:$CLOC
 # Started by hand: after the restart the file list would repeat the order to start of the test.
 watch $CLOCK; tap Start; sleep 6; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell "kill -9 \$(pidof $PKG)"; sleep 1
 adb shell pidof $PKG >/dev/null && echo "      (the app is alive again)"
-adb shell "/data/local/tmp/realsu $u sh -c 'cat /data/local/tmp/om-known-file; mkdir /data/local/tmp/om-known-folder'" >/dev/null 2>&1; sleep 2
+adb shell "/data/local/tmp/realsu $u sh -c 'cat /data/local/tmp/om-known-file; mkdir /data/local/tmp/om-known-folder; echo | nc -w 2 10.0.2.2 9797'" >/dev/null 2>&1; sleep 2
 f=/data/data/$PKG/no_backup/om_app_watch.jsonl; adb shell ls -l $f; adb shell cat $f > out/watch.jsonl
 grep -q '"path":"/data/local/tmp/om-known-file"' out/watch.jsonl && grep -q '"kind":"create_folder","path":"/data/local/tmp/om-known-folder"' out/watch.jsonl && pass "a known file and folder are seen" || fail "known file: $(head -c 600 out/watch.jsonl)"
 python3 - out/watch.jsonl <<'P' && pass "only that app is in the list, and all of it is JSON" || fail "others in the list"
@@ -86,6 +86,7 @@ raise SystemExit(len({e['uid'] for e in v if 'uid' in e})!=1)
 P
 adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG app_watch --es DEMO_WATCH_PACKAGE $CLOCK >/dev/null 2>&1; sleep 7; quiet; tap Files; sleep 2; shot watch_again; t=$(texts)
 case "$t" in *Watching*om-known-folder*) pass "with the app killed meanwhile, it goes on and nothing is lost" ;; *) fail "after being killed: $(echo "$t" | cut -c1-400)" ;; esac
+tap Network; sleep 2; shot watch_net; t=$(texts); case "$t" in *"10.0.2.2:9797|Connects"*) pass "a known connection is in Network" ;; *) fail "network: $(echo "$t" | cut -c1-400)"; grep connect out/watch.jsonl | head -3 ;; esac
 adb shell input keyevent KEYCODE_BACK; from=$(date +%s); while [ "$(engine)" != 0 ] || adb shell "[ -e $f ]"; do [ $(($(date +%s) - from)) -lt 25 ] || break; sleep 0.3; done; took=$(($(date +%s) - from)); shot watch_left
 [ "$(engine)" = 0 ] && ! adb shell "[ -e $f ]" && [ $took -le 4 ] && pass "leaving the screen stops it and deletes the list ($took s)" || { fail "after leaving, $took s: $(engine) engines, $(adb shell ls $f)"; adb shell dumpsys activity activities | grep -E 'Hist |mFinishing|state=' | head -20; }
 [ "$(probes)" = 0 ] && pass "no probe left" || fail "probes left"
