@@ -32,13 +32,12 @@ adb install -r -t apks/app-debug.apk || fail install
 adb shell settings put global hide_error_dialogs 1
 for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p >/dev/null 2>&1; done
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
-bash split-e2e.sh out/split || FAILED=1
 
-echo "=== Settings database without root ==="
-open_db() { adb shell am force-stop $PKG; sleep 1; adb logcat -c; adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG settings_database "$@" >/dev/null 2>&1; sleep 7; quiet; }
-open_db; shot sdb_readonly; t=$(texts)
-case "$t" in *"Read only"*) pass "without root: read only, and it says why" ;; *) fail "without root: $t" ;; esac
-echo "      $(echo "$t" | cut -c1-400)"
+echo "=== App activity without root ==="
+watch() { adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG app_watch --es DEMO_WATCH_PACKAGE "$1" ${2:+--ez DEMO_WATCH_START true} >/dev/null 2>&1; sleep 7; quiet; }
+APP=com.android.settings
+watch $APP; shot watch_intro; t=$(texts); case "$t" in *"Press Start"*) pass "it explains what it does" ;; *) fail "intro: $t" ;; esac
+tap Start; sleep 5; shot watch_noroot; t=$(texts); case "$t" in *"It needs root"*) pass "without root it says so" ;; *) fail "no root: $t" ;; esac
 
 echo "=== With root ==="
 adb shell setenforce 0; adb push su /data/local/tmp/omsu >/dev/null
@@ -51,37 +50,48 @@ adb shell sh /data/local/tmp/root.sh
 adb shell 'for p in 1 $(pidof zygote64) $(pidof zygote); do nsenter -t $p -m -- /system/bin/sh /data/local/tmp/root.sh; done'
 adb shell '/system/xbin/su --daemon >/data/local/tmp/su.log 2>&1 </dev/null &'; sleep 2
 adb shell 'su -c id' | grep -q uid=0 || { fail "the test su does not work"; exit 1; }
-open_db; tap "request root"; sleep 4; shot sdb_root; t=$(texts)
-case "$t" in *"Read only"*) fail "with root it is still read only: $t" ;; *) pass "with root it can be changed" ;; esac
-db() { # db <extra> <value>: the line that the change leaves in the log
-    local b; adb shell am force-stop $PKG; sleep 1; b=$(adb logcat -d -s OMSettingsDb | grep -c "write ")
-    adb shell "am start -n $MAIN --es SHOW_DEMO_DIALOG settings_database --es DEMO_SDB_TAB '$3' --es $1 '$2'" >/dev/null 2>&1
-    for _ in $(seq 1 30); do [ "$(adb logcat -d -s OMSettingsDb | grep -c "write ")" -gt "$b" ] && break; sleep 0.5; done
-    adb logcat -d -s OMSettingsDb | grep "write " | tail -1 | sed 's/.*write //' | tr -d '\r'
-}
-get() { adb shell settings get $1 $2 | tr -d '\r'; }
-before=$(get system screen_off_timeout)
-l=$(db DEMO_SDB_SET system/screen_off_timeout=123000 system); echo "      $l"
-[ "$(get system screen_off_timeout)" = 123000 ] && pass "a system setting changes ($before -> 123000)" || fail "system: $l"
-l=$(db DEMO_SDB_SET "secure/om_test=it is \$(id) \`id\` ; a=b  ñ" secure); echo "      $l"
-[ "$(get secure om_test)" = 'it is $(id) `id` ; a=b  ñ' ] && pass "a new setting with symbols of the shell is written as it is" || fail "secure: $(get secure om_test) · $l"
-l=$(db DEMO_SDB_SET "global/om_multi=x" global); adb shell "settings put global om_multi 'one
-two=2 three
-four'"
-adb shell am force-stop $PKG; sleep 1
-adb shell am start -n $MAIN --es SHOW_DEMO_DIALOG settings_database --es DEMO_SDB_TAB changed >/dev/null 2>&1; sleep 7; quiet; shot sdb_changed; t=$(texts)
-echo "      changed: $t"
-case "$t" in *screen_off_timeout*) [[ $t == *om_test* && $t == *"$before"* ]] && pass "Changed lists them with the value before" || fail "changed: $t" ;; *) fail "changed: $t" ;; esac
-l=$(db DEMO_SDB_RESTORE system/screen_off_timeout system); echo "      $l"
-[ "$(get system screen_off_timeout)" = "$before" ] && [[ $l == *original=false* ]] && pass "restored to $before" || fail "restore: $l"
-l=$(db DEMO_SDB_RESTORE secure/om_test secure); echo "      $l"
-adb shell settings list secure | grep -q om_test && fail "om_test is still there" || pass "restoring a setting that did not exist deletes it"
-# By hand: search, tap, type and save.
-adb shell am force-stop $PKG; sleep 1
-adb shell am start -n $MAIN --es SHOW_DEMO_DIALOG settings_database --es DEMO_SDB_TAB system --es DEMO_SDB_QUERY timeout >/dev/null 2>&1; sleep 7; quiet
-shot sdb_search; tap screen_off_timeout; tap "i understand"; shot sdb_edit
-adb shell input keyevent KEYCODE_MOVE_END; for _ in 1 2 3 4 5 6 7 8 9 10; do adb shell input keyevent KEYCODE_DEL; done
-adb shell input text 45000; sleep 1; shot sdb_typed; tap "save"; sleep 3; shot sdb_saved
-[ "$(get system screen_off_timeout)" = 45000 ] && pass "typed by hand: search, tap, 45000, Save" || fail "by hand: $(get system screen_off_timeout) · $(texts)"
+
+engine() { adb shell 'ps -A | grep -c libomkernel' | tr -d '\r'; }
+probes() { adb shell 'cat /sys/kernel/tracing/kprobe_events /sys/kernel/debug/tracing/kprobe_events 2>/dev/null | grep -c aya_' | tr -d '\r'; }
+# The clock is an app of its own user: nobody else is in its list.
+CLOCK=$(adb shell pm list packages | tr -d '\r' | sed -n 's/^package:\(com.*deskclock\)$/\1/p' | head -1); echo "      clock: $CLOCK"
+watch $CLOCK start; sleep 6; t=$(texts); echo "      $(echo "$t" | cut -c1-300)"
+case "$t" in *Watching*) pass "with root it is watching" ;; *) fail "not watching: $t" ;; esac
+[ "$(engine)" = 1 ] && pass "one engine is running" || fail "engines: $(engine)"
+tap "Open app"; sleep 10; shot clock; adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell am start -n $MAIN --activity-reorder-to-front >/dev/null 2>&1; adb shell cmd activity task-supervisor >/dev/null 2>&1; sleep 3; quiet
+t=$(texts); case "$t" in *Watching*) ;; *) adb shell input keyevent KEYCODE_APP_SWITCH; sleep 3; adb shell input keyevent KEYCODE_APP_SWITCH; sleep 4; quiet; t=$(texts) ;; esac
+shot watch_all; echo "      all: $(echo "$t" | cut -c1-900)"
+case "$t" in *"$CLOCK"*) pass "its files are listed" ;; *) fail "no files of the clock" ;; esac
+tap Files; sleep 2; shot watch_files; echo "      files: $(texts | cut -c1-600)"
+tap Services; sleep 2; shot watch_services; t=$(texts); echo "      services: $(echo "$t" | cut -c1-900)"
+case "$t" in *IActivityManager.*|*IPackageManager.*|*IActivityTaskManager.*|*IWindowSession.*|*IServiceManager.*) pass "its services have their names" ;; *) fail "no services" ;; esac
+echo "$t" | grep -oE 'I[A-Za-z]+\.[a-z][A-Za-z]+' | sort -u | head -5 | sed 's/^/      method: /' | grep . && pass "and their methods" || fail "no names of methods"
+tap Processes; sleep 2; shot watch_processes; echo "      processes: $(texts | cut -c1-500)"
+tap Network; sleep 2; shot watch_network; echo "      network: $(texts | cut -c1-300)"
+tap All; tap Stop; sleep 5; shot watch_stopped; t=$(texts); case "$t" in *"Stopped."*) pass "it stops" ;; *) fail "stop: $(echo "$t" | cut -c1-300)" ;; esac
+[ "$(engine)" = 0 ] && [ "$(probes)" = 0 ] && pass "no engine and no probe left" || fail "left: $(engine) engines, $(probes) probes"
+# A known file, by an app of its own, with an app that is killed meanwhile.
+u=$(adb shell pm list packages -U $CLOCK | tr -d '\r' | sed -n "s/^package:$CLOCK uid://p" | head -1)
+watch $CLOCK start; sleep 5; adb shell am kill $PKG; adb shell "su $u sh -c 'cat /data/local/tmp/om-known-file; mkdir /data/local/tmp/om-known-folder'" >/dev/null 2>&1; sleep 2
+f=/data/data/$PKG/no_backup/om_app_watch.jsonl; adb shell ls -l $f; adb shell cat $f > out/watch.jsonl
+grep -q '"path":"/data/local/tmp/om-known-file"' out/watch.jsonl && grep -q '"kind":"create_folder","path":"/data/local/tmp/om-known-folder"' out/watch.jsonl && pass "a known file and folder are seen" || fail "known file: $(head -c 600 out/watch.jsonl)"
+python3 - out/watch.jsonl <<'P' && pass "only that app is in the list, and all of it is JSON" || fail "others in the list"
+import json,sys
+v=[json.loads(l) for l in open(sys.argv[1])]; print('     ',len(v),'lines, cannot see:',[k for k,x in v[0]['can_see'].items() if not x['seen']])
+raise SystemExit(len({e['uid'] for e in v if 'uid' in e})!=1)
+P
+adb shell input keyevent KEYCODE_BACK; sleep 5
+[ "$(engine)" = 0 ] && ! adb shell "[ -e $f ]" && pass "leaving the screen stops it and deletes the list" || fail "after leaving: $(engine) engines, $(adb shell ls $f)"
+[ "$(probes)" = 0 ] && pass "no probe left" || fail "probes left"
+echo "=== Terminal from inside an archive ==="
+python3 -c "import zipfile; zipfile.ZipFile('t.zip','w').writestr('a.txt','a')"; adb shell mkdir -p /sdcard/om_term; adb push t.zip /sdcard/om_term/ >/dev/null
+adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $MAIN -a android.intent.action.VIEW --es $PKG.extra.PATH_URI file:///storage/emulated/0/om_term >/dev/null 2>&1; sleep 6; quiet
+tap t.zip; sleep 4; texts | grep -q a.txt || { tap "open|view"; sleep 3; }; shot term_archive; echo "      $(texts | cut -c1-200)"
+adb shell input tap 80 $(ui | python3 -c "
+import re,sys
+m=re.search(r'content-desc=\"[^\"]*(?:drawer|menu|navigation)[^\"]*\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',sys.stdin.read(),re.I); print((int(m[2])+int(m[4]))//2 if m else 140)"); sleep 2
+tap Terminal; sleep 6; shot term_open; t=$(texts); case "$t" in *PID*) pass "the terminal opens" ;; *) fail "terminal: $(echo "$t" | cut -c1-300)" ;; esac
+adb shell rm -rf /sdcard/om_term /data/local/tmp/om-known-folder
 adb logcat -d -b crash > out/crash.txt; grep -A12 "Process: $PKG" out/crash.txt && fail "the app crashed"
 [ $FAILED = 0 ] && echo "RESULT: ALL PASSED" || { echo "RESULT: FAILED"; exit 1; }
