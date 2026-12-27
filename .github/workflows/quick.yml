@@ -46,7 +46,8 @@ jobs:
         api-level: ${{ matrix.api }}
         target: ${{ matrix.target }}
         arch: x86_64
-        profile: pixel_5
+        profile: pixel_6
+        heap-size: 256M
         ram-size: 3072M
         disk-size: 8000M
         disable-animations: true
