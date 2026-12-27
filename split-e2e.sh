@@ -9,6 +9,20 @@ log() { echo "$*" | tee -a "$OUT/split.txt"; }
 pass() { log "PASS  $*"; }; fail() { log "FAIL  $*"; FAILED=1; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
 ui() { timeout 40 adb shell uiautomator dump /data/local/tmp/split.xml >/dev/null 2>&1; adb shell cat /data/local/tmp/split.xml 2>/dev/null; }
+# The launcher of a slow emulator hangs and its dialog covers the app: closed, as a person would.
+quiet() {
+    for _ in 1 2 3; do
+        local p; p=$(ui | python3 -c '
+import re, sys
+s = sys.stdin.read()
+if "responding" in s:
+    m = re.search(r"text=\"Close app\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", s)
+    if m: a, b, c, d = map(int, m.groups()); print((a + c) // 2, (b + d) // 2)
+')
+        [ -n "$p" ] || return 0
+        adb shell input tap $p; sleep 2
+    done
+}
 sums() { (cd "$1" 2>/dev/null && find . -type f -exec md5sum {} + | sort -k2 | md5sum | cut -c1-32); }
 
 # The same tree for all: text that packs well, noise that does not, deep and non-ASCII names.
@@ -81,14 +95,14 @@ line=$(extract gone/seven.7z.001)
 echo "$line" | grep -q "seven.7z.002" && [ -z "$(adb shell ls $D/out | tr -d '\r')" ] \
     && pass "a part is missing: the message names it and nothing is written ($line)" || fail "missing part: $line"
 line=$(extract short/parts.part1.rar)
-last=$(ls "$W/in/short" | tail -1); sleep 1; shot split_short
+last=$(ls "$W/in/short" | tail -1); sleep 1; quiet; shot split_short
 ui | tr '\n' ' ' | grep -q "the last one is $last" && pass "without its last part: the message says which is the last one found ($last)" \
     || fail "without its last part: $line"
 
 # By hand: a tap on a part opens the archive like a folder.
 open_part() { # open_part <file> <shot>: the texts of the screen after the tap
     adb shell am force-stop $PKG; sleep 1
-    adb shell am start -W -n $MAIN -a android.intent.action.VIEW --es $PKG.extra.PATH_URI "file:///storage/emulated/0/om_split$1" >/dev/null 2>&1; sleep 6
+    adb shell am start -W -n $MAIN -a android.intent.action.VIEW --es $PKG.extra.PATH_URI "file:///storage/emulated/0/om_split$1" >/dev/null 2>&1; sleep 6; quiet
     local p
     for _ in 1 2 3 4 5; do
         p=$(ui | python3 -c '

@@ -6,6 +6,20 @@ mkdir -p out; FAILED=0
 pass() { echo "PASS  $*"; }; fail() { echo "FAIL  $*"; FAILED=1; }
 shot() { adb exec-out screencap -p > "out/$1.png"; }
 ui() { adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; adb shell cat /data/local/tmp/ui.xml 2>/dev/null; }
+# The launcher of a slow emulator hangs and its dialog covers the app: closed, as a person would.
+quiet() {
+    for _ in 1 2 3; do
+        local p; p=$(ui | python3 -c '
+import re, sys
+s = sys.stdin.read()
+if "responding" in s:
+    m = re.search(r"text=\"Close app\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", s)
+    if m: a, b, c, d = map(int, m.groups()); print((a + c) // 2, (b + d) // 2)
+')
+        [ -n "$p" ] || return 0
+        adb shell input tap $p; sleep 2
+    done
+}
 texts() { ui | grep -o ' text="[^"]*"' | cut -d'"' -f2 | grep . | tr '\n' '|'; }
 tap() { local p; p=$(ui | python3 -c '
 import re,sys
@@ -21,7 +35,7 @@ adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
 bash split-e2e.sh out/split || FAILED=1
 
 echo "=== Settings database without root ==="
-open_db() { adb shell am force-stop $PKG; sleep 1; adb logcat -c; adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG settings_database "$@" >/dev/null 2>&1; sleep 7; }
+open_db() { adb shell am force-stop $PKG; sleep 1; adb logcat -c; adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG settings_database "$@" >/dev/null 2>&1; sleep 7; quiet; }
 open_db; shot sdb_readonly; t=$(texts)
 case "$t" in *"Read only"*) pass "without root: read only, and it says why" ;; *) fail "without root: $t" ;; esac
 echo "      $(echo "$t" | cut -c1-400)"
@@ -55,7 +69,7 @@ l=$(db DEMO_SDB_SET "global/om_multi=x" global); adb shell "settings put global 
 two=2 three
 four'"
 adb shell am force-stop $PKG; sleep 1
-adb shell am start -n $MAIN --es SHOW_DEMO_DIALOG settings_database --es DEMO_SDB_TAB changed >/dev/null 2>&1; sleep 7; shot sdb_changed; t=$(texts)
+adb shell am start -n $MAIN --es SHOW_DEMO_DIALOG settings_database --es DEMO_SDB_TAB changed >/dev/null 2>&1; sleep 7; quiet; shot sdb_changed; t=$(texts)
 echo "      changed: $t"
 case "$t" in *screen_off_timeout*) [[ $t == *om_test* && $t == *"$before"* ]] && pass "Changed lists them with the value before" || fail "changed: $t" ;; *) fail "changed: $t" ;; esac
 l=$(db DEMO_SDB_RESTORE system/screen_off_timeout system); echo "      $l"
@@ -64,7 +78,7 @@ l=$(db DEMO_SDB_RESTORE secure/om_test secure); echo "      $l"
 adb shell settings list secure | grep -q om_test && fail "om_test is still there" || pass "restoring a setting that did not exist deletes it"
 # By hand: search, tap, type and save.
 adb shell am force-stop $PKG; sleep 1
-adb shell am start -n $MAIN --es SHOW_DEMO_DIALOG settings_database --es DEMO_SDB_TAB system --es DEMO_SDB_QUERY timeout >/dev/null 2>&1; sleep 7
+adb shell am start -n $MAIN --es SHOW_DEMO_DIALOG settings_database --es DEMO_SDB_TAB system --es DEMO_SDB_QUERY timeout >/dev/null 2>&1; sleep 7; quiet
 shot sdb_search; tap screen_off_timeout; tap "i understand"; shot sdb_edit
 adb shell input keyevent KEYCODE_MOVE_END; for _ in 1 2 3 4 5 6 7 8 9 10; do adb shell input keyevent KEYCODE_DEL; done
 adb shell input text 45000; sleep 1; shot sdb_typed; tap "save"; sleep 3; shot sdb_saved
