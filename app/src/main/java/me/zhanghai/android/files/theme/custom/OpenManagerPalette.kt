@@ -258,24 +258,25 @@ data class OpenManagerPalette(
                     isLightStatusBar = false
                 }
                 isDark -> {
+                    // MT Manager dark classic palette, sampled from MT's dark theme UI.
                     toolbarBg = 0xFF151515.toInt()
-                    appBarBg = 0xFF1F1F1F.toInt()
-                    baseActivePanel = 0xFF363636.toInt()
-                    baseInactivePanel = 0xFF242424.toInt()
-                    basePaneDivider = 0xFF1D1D1D.toInt()
-                    bottomBarBg = 0xFF202020.toInt()
+                    appBarBg = 0xFF151515.toInt()
+                    baseActivePanel = 0xFF303030.toInt()
+                    baseInactivePanel = 0xFF303030.toInt()
+                    basePaneDivider = 0xFF1A1A1A.toInt()
+                    bottomBarBg = 0xFF303030.toInt()
                     drawerBg = 0xFF303030.toInt()
                     drawerHeaderBg = 0xFF151515.toInt()
-                    drawerCircleBg = 0xFF282828.toInt()
-                    dialogBg = 0xFF303030.toInt()
-                    cardBg = 0xFF191919.toInt()
-                    screenBg = 0xFF151515.toInt()
-                    textPrimary = 0xFFFFFFFF.toInt()
-                    filePrimaryText = 0xFFEAEAEA.toInt()
-                    textSecondary = 0xFF888888.toInt()
-                    iconTint = 0xFFFFFFFF.toInt()
+                    drawerCircleBg = 0xFF262626.toInt()
+                    dialogBg = 0xFF2E2E2E.toInt()
+                    cardBg = 0xFF242424.toInt()
+                    screenBg = 0xFF303030.toInt()
+                    textPrimary = 0xFFEDEDED.toInt()
+                    filePrimaryText = 0xFFDDDDDD.toInt()
+                    textSecondary = 0xFF9C9C9C.toInt()
+                    iconTint = 0xFFE2E2E2.toInt()
                     drawerIconTint = 0xFFDCDCDC.toInt()
-                    dividerLineColor = 0xFF2B2B2B.toInt()
+                    dividerLineColor = 0xFF3A3A3A.toInt()
                     isLightStatusBar = false
                 }
                 else -> {

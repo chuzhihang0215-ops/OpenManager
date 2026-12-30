@@ -24,7 +24,7 @@
 
     <item
         android:id="@+id/mt_menu_search_text"
-        android:icon="@drawable/file_document_icon"
+        android:icon="@drawable/mt_ic_doc_24dp"
         android:title="@string/om_menu_search_text_replace" />
 
     <item
@@ -69,7 +69,7 @@
 
     <item
         android:id="@+id/mt_menu_export_file_list"
-        android:icon="@drawable/file_document_icon"
+        android:icon="@drawable/mt_ic_doc_24dp"
         android:title="@string/action_export_file_list" />
 
 </menu>

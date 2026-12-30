@@ -9,7 +9,7 @@
     <!-- Amber rounded rectangle background -->
     <path
         android:fillColor="#C67D0A"
-        android:pathData="M5,2 h14 c1.66,0 3,1.34 3,3 v14 c0,1.66 -1.34,3 -3,3 H5 c-1.66,0 -3,-1.34 -3,-3 V5 c0,-1.66 1.34,-3 3,-3 z" />
+        android:pathData="M5.7,1.5 L18.3,1.5 C20.62,1.5 22.5,3.38 22.5,5.7 L22.5,18.3 C22.5,20.62 20.62,22.5 18.3,22.5 L5.7,22.5 C3.38,22.5 1.5,20.62 1.5,18.3 L1.5,5.7 C1.5,3.38 3.38,1.5 5.7,1.5 Z" />
 
     <!-- Top stacked resource diamond -->
     <path

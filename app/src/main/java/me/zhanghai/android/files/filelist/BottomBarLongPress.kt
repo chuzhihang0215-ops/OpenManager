@@ -24,7 +24,8 @@ object BottomBarLongPress {
         ADD("add", R.string.om_long_press_button_add, Action.NONE),
         // ⇄ syncs the other panel on a tap and filters the list when held, as in MT Manager.
         SWAP("swap", R.string.om_sync_panels, Action.QUICK_FILTER),
-        HOME("home", R.string.om_long_press_button_home, Action.BOOKMARKS)
+        // ↑ goes up one folder on tap (MT's "返回上级"), and opens path jump on hold like MT.
+        HOME("home", R.string.om_action_go_up, Action.JUMP_PATH)
     }
 
     enum class Action(val id: String, @StringRes val labelRes: Int) {
@@ -38,7 +39,8 @@ object BottomBarLongPress {
         TERMINAL("terminal", R.string.terminal_title),
         HIDDEN_FILES("hidden_files", R.string.file_list_action_show_hidden_files),
         SORT("sort", R.string.om_menu_sort_view),
-        SWAP_PANELS("swap_panels", R.string.om_menu_swap_panels)
+        SWAP_PANELS("swap_panels", R.string.om_menu_swap_panels),
+        JUMP_PATH("jump_path", R.string.om_long_press_action_jump_path)
     }
 
     private fun key(button: Button) = "bottom_long_press_" + button.key

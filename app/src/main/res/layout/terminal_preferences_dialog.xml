@@ -136,7 +136,7 @@
                 <ImageView
                     android:layout_width="22dp"
                     android:layout_height="22dp"
-                    android:src="@drawable/file_font_icon"
+                    android:src="@drawable/mt_ic_font_24dp"
                     app:tint="#79C0FF" />
 
                 <LinearLayout
@@ -186,7 +186,7 @@
                 <ImageView
                     android:layout_width="22dp"
                     android:layout_height="22dp"
-                    android:src="@drawable/file_text_icon"
+                    android:src="@drawable/text_file_icon_white_24dp"
                     app:tint="#79C0FF" />
 
                 <LinearLayout
@@ -452,7 +452,7 @@
                 <ImageView
                     android:layout_width="22dp"
                     android:layout_height="22dp"
-                    android:src="@drawable/file_archive_icon"
+                    android:src="@drawable/mt_ic_archive_24dp"
                     app:tint="#D2A8FF" />
 
                 <LinearLayout

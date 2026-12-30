@@ -50,7 +50,7 @@ object UiIconStyles {
         R.id.drawerItemApktool to intArrayOf(R.drawable.ic_apktool, R.drawable.ui3d_apktool, R.drawable.uimodern_apktool, R.drawable.uisimple_apktool, R.drawable.uilucide_apktool, R.drawable.uisatin_apktool),
         R.id.drawerItemInstalledApps to intArrayOf(R.drawable.ic_apps_white_24dp, R.drawable.ui3d_installedapps, R.drawable.uimodern_installedapps, R.drawable.uisimple_installedapps, R.drawable.uilucide_installedapps, R.drawable.uisatin_installedapps),
         R.id.drawerItemRunningApps to intArrayOf(R.drawable.ic_running_apps_white_24dp, R.drawable.ui3d_runningapps, R.drawable.uimodern_runningapps, R.drawable.uisimple_runningapps, R.drawable.uilucide_runningapps, R.drawable.uisatin_runningapps),
-        R.id.drawerItemTextEditor to intArrayOf(R.drawable.file_text_icon, R.drawable.ui3d_texteditor, R.drawable.uimodern_texteditor, R.drawable.uisimple_texteditor, R.drawable.uilucide_texteditor, R.drawable.uisatin_texteditor),
+        R.id.drawerItemTextEditor to intArrayOf(R.drawable.text_file_icon_white_24dp, R.drawable.ui3d_texteditor, R.drawable.uimodern_texteditor, R.drawable.uisimple_texteditor, R.drawable.uilucide_texteditor, R.drawable.uisatin_texteditor),
         R.id.drawerItemTerminal to intArrayOf(R.drawable.terminal_icon_white_24dp, R.drawable.ui3d_terminal, R.drawable.uimodern_terminal, R.drawable.uisimple_terminal, R.drawable.uilucide_terminal, R.drawable.uisatin_terminal),
         R.id.drawerItemConnections to intArrayOf(R.drawable.ic_conn_hub, R.drawable.ui3d_connections, R.drawable.uimodern_connections, R.drawable.uisimple_connections, R.drawable.uilucide_connections, R.drawable.uisatin_connections),
         R.id.drawerItemRecycleBin to intArrayOf(R.drawable.delete_icon_white_24dp, R.drawable.ui3d_recyclebin, R.drawable.uimodern_recyclebin, R.drawable.uisimple_recyclebin, R.drawable.uilucide_recyclebin, R.drawable.uisatin_recyclebin),
@@ -58,11 +58,11 @@ object UiIconStyles {
 
     /** Bottom bar button -> [Classic, 3D, Modern, Simple, Linear, Satin]. */
     private val BAR: Map<Int, IntArray> = mapOf(
-        R.id.btnBottomBack to intArrayOf(R.drawable.arrow_back_chevron_white_24dp, R.drawable.ui3d_bar_back, R.drawable.uimodern_bar_back, R.drawable.uisimple_bar_back, R.drawable.uilucide_bar_back, R.drawable.uisatin_bar_back),
-        R.id.btnBottomForward to intArrayOf(R.drawable.arrow_forward_chevron_white_24dp, R.drawable.ui3d_bar_forward, R.drawable.uimodern_bar_forward, R.drawable.uisimple_bar_forward, R.drawable.uilucide_bar_forward, R.drawable.uisatin_bar_forward),
-        R.id.btnBottomAdd to intArrayOf(R.drawable.add_icon_white_24dp, R.drawable.ui3d_bar_add, R.drawable.uimodern_bar_add, R.drawable.uisimple_bar_add, R.drawable.uilucide_bar_add, R.drawable.uisatin_bar_add),
+        R.id.btnBottomBack to intArrayOf(R.drawable.mt_ic_nav_back, R.drawable.ui3d_bar_back, R.drawable.uimodern_bar_back, R.drawable.uisimple_bar_back, R.drawable.uilucide_bar_back, R.drawable.uisatin_bar_back),
+        R.id.btnBottomForward to intArrayOf(R.drawable.mt_ic_nav_forward, R.drawable.ui3d_bar_forward, R.drawable.uimodern_bar_forward, R.drawable.uisimple_bar_forward, R.drawable.uilucide_bar_forward, R.drawable.uisatin_bar_forward),
+        R.id.btnBottomAdd to intArrayOf(R.drawable.mt_ic_nav_add, R.drawable.ui3d_bar_add, R.drawable.uimodern_bar_add, R.drawable.uisimple_bar_add, R.drawable.uilucide_bar_add, R.drawable.uisatin_bar_add),
         R.id.btnBottomSwap to intArrayOf(R.drawable.ic_mt_swap, R.drawable.ui3d_bar_swap, R.drawable.uimodern_bar_swap, R.drawable.uisimple_bar_swap, R.drawable.uilucide_bar_swap, R.drawable.uisatin_bar_swap),
-        R.id.btnBottomHome to intArrayOf(R.drawable.home_icon_white_24dp, R.drawable.ui3d_bar_home, R.drawable.uimodern_bar_home, R.drawable.uisimple_bar_home, R.drawable.uilucide_bar_home, R.drawable.uisatin_bar_home),
+        R.id.btnBottomHome to intArrayOf(R.drawable.mt_ic_nav_up, R.drawable.ui3d_bar_home, R.drawable.uimodern_bar_home, R.drawable.uisimple_bar_home, R.drawable.uilucide_bar_home, R.drawable.uisatin_bar_home),
     )
 
     val drawerRows: Set<Int> get() = DRAWER.keys

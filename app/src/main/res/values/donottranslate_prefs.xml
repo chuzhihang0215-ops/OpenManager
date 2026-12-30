@@ -45,7 +45,7 @@
     <string name="pref_key_material_design_3">key_material_design_3</string>
     <bool name="pref_default_value_material_design_3">false</bool>
     <string name="pref_key_night_mode">key_night_mode</string>
-    <string name="pref_default_value_night_mode">0</string>
+    <string name="pref_default_value_night_mode">2</string>
     <string-array name="pref_entry_values_night_mode">
         <item>0</item>
         <item>1</item>
@@ -76,7 +76,7 @@
     <string name="pref_key_file_list_animation">key_file_list_animation</string>
     <bool name="pref_default_value_file_list_animation">true</bool>
     <string name="pref_key_file_name_ellipsize">key_file_name_ellipsize</string>
-    <string name="pref_default_value_file_name_ellipsize">1</string>
+    <string name="pref_default_value_file_name_ellipsize">2</string>
     <string-array name="pref_entry_values_file_name_ellipsize">
         <item>0</item>
         <item>1</item>
@@ -177,7 +177,7 @@
     </string-array>
     <string name="pref_key_max_lines_file_name">key_max_lines_file_name</string>
     <string name="pref_key_bottom_bar_long_press">key_bottom_bar_long_press</string>
-    <string name="pref_default_value_max_lines_file_name">2</string>
+    <string name="pref_default_value_max_lines_file_name">1</string>
     <string-array name="pref_entry_values_max_lines_file_name">
         <item>1</item>
         <item>2</item>
@@ -190,7 +190,7 @@
         <item>1</item>
     </string-array>
     <string name="pref_key_disable_permission_in_file_list">key_disable_permission_in_file_list</string>
-    <bool name="pref_default_value_disable_permission_in_file_list">false</bool>
+    <bool name="pref_default_value_disable_permission_in_file_list">true</bool>
     <string name="pref_key_date_time_format">key_date_time_format</string>
     <string name="pref_default_value_date_time_format">0</string>
     <string-array name="pref_entry_values_date_time_format">
@@ -276,7 +276,7 @@
     <string name="pref_key_bookmark_swipe_aware">key_bookmark_swipe_aware</string>
     <bool name="pref_default_value_bookmark_swipe_aware">true</bool>
     <string name="pref_key_add_bottom_margin">key_add_bottom_margin</string>
-    <bool name="pref_default_value_add_bottom_margin">true</bool>
+    <bool name="pref_default_value_add_bottom_margin">false</bool>
     <string name="pref_key_bottom_margin_size">key_bottom_margin_size</string>
     <string name="pref_default_value_bottom_margin_size">12</string>
     <string-array name="pref_entry_values_bottom_margin_size">

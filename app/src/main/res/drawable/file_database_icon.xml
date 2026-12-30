@@ -1,18 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  ~ Copyright (c) 2026 OpenManager
-  ~ All Rights Reserved.
-  -->
-
-<!-- SQLite and other databases: three stacked discs. -->
-<vector
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- MT database badge -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
 
     <path
-        android:fillColor="#1390B8"
-        android:pathData="M12,3C7.58,3 4,4.79 4,7C4,9.21 7.58,11 12,11C16.42,11 20,9.21 20,7C20,4.79 16.42,3 12,3M4,9V12C4,14.21 7.58,16 12,16C16.42,16 20,14.21 20,12V9C20,11.21 16.42,13 12,13C7.58,13 4,11.21 4,9M4,14V17C4,19.21 7.58,21 12,21C16.42,21 20,19.21 20,17V14C20,16.21 16.42,18 12,18C7.58,18 4,16.21 4,14Z" />
+        android:fillColor="#0097A7"
+        android:pathData="M5.7,1.5 L18.3,1.5 C20.62,1.5 22.5,3.38 22.5,5.7 L22.5,18.3 C22.5,20.62 20.62,22.5 18.3,22.5 L5.7,22.5 C3.38,22.5 1.5,20.62 1.5,18.3 L1.5,5.7 C1.5,3.38 3.38,1.5 5.7,1.5 Z" />
+
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M6.6,8.0 C6.6,6.5 8.8,5.6 12,5.6 C15.2,5.6 17.4,6.5 17.4,8.0 L17.4,16.0 C17.4,17.5 15.2,18.4 12,18.4 C8.8,18.4 6.6,17.5 6.6,16.0 Z" />
+
+    <path
+        android:fillColor="#0097A7"
+        android:pathData="M6.6,10.4 C8.2,11.8 15.8,11.8 17.4,10.4 L17.4,11.5 C15.8,12.9 8.2,12.9 6.6,11.5 Z" />
+
+    <path
+        android:fillColor="#0097A7"
+        android:pathData="M6.6,13.5 C8.2,14.9 15.8,14.9 17.4,13.5 L17.4,14.6 C15.8,16.0 8.2,16.0 6.6,14.6 Z" />
 </vector>

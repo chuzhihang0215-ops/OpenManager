@@ -1220,7 +1220,7 @@
                 <ImageView
                     android:layout_width="22dp"
                     android:layout_height="22dp"
-                    android:src="@drawable/file_archive_icon"
+                    android:src="@drawable/mt_ic_archive_24dp"
                     app:tint="#42A5F5" />
 
                 <LinearLayout

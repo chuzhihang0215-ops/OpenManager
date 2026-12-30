@@ -20,11 +20,11 @@
     <color name="color_primary_dark_black">@android:color/transparent</color>
 
     <color name="color_primary_light">@color/google_blue_600</color>
-    <color name="color_primary_dark">@color/google_blue_300</color>
+    <color name="color_primary_dark">#2196F3</color>
     <color name="color_primary">@color/color_primary_light</color>
 
     <color name="color_surface_light">@android:color/white</color>
-    <color name="color_surface_dark">@color/google_grey_900</color>
+    <color name="color_surface_dark">#2E2E2E</color>
     <color name="color_surface">@color/color_surface_light</color>
 
     <color name="activity_icon_tint">@color/secondary_text_default_material_light</color>
@@ -44,9 +44,9 @@
     <color name="file_icon_deep_red">#DB4437</color>
     <color name="file_icon_yellow">#F4B400</color>
 
-    <color name="file_directory_badge_bg">#DFE6EE</color>
-    <color name="file_directory_folder_fill">#475569</color>
-    <color name="file_parent_directory_badge_bg">#FFF3D6</color>
-    <color name="file_parent_directory_folder_fill">#F59E0B</color>
+    <color name="file_directory_badge_bg">#151515</color>
+    <color name="file_directory_folder_fill">#CDCDCD</color>
+    <color name="file_parent_directory_badge_bg">#151515</color>
+    <color name="file_parent_directory_folder_fill">#CDCDCD</color>
     <color name="file_parent_directory_arrow_fill">#FFFFFF</color>
 </resources>

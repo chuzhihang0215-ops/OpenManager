@@ -40,7 +40,7 @@ object DesktopInputPolicy {
     const val FOLDER_PANEL_MIN_WIDTH_DP = 600
     private const val FOLDER_PANEL_WIDE_SCREEN_DP = 840
 
-    const val NORMAL_BAR_HEIGHT_DP = 44
+    const val NORMAL_BAR_HEIGHT_DP = 48
     const val COMPACT_BAR_HEIGHT_DP = 36
     const val NORMAL_STATUS_STRIP_HEIGHT_DP = 26
     const val COMPACT_STATUS_STRIP_HEIGHT_DP = 22

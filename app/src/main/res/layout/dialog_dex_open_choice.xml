@@ -254,7 +254,7 @@
         <ImageView
             android:layout_width="24dp"
             android:layout_height="24dp"
-            android:src="@drawable/file_text_icon"
+            android:src="@drawable/text_file_icon_white_24dp"
             app:tint="#4CAF50" />
 
         <LinearLayout

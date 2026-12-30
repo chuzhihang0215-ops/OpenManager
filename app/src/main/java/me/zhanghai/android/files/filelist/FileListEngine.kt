@@ -141,7 +141,22 @@ object FileListEngine {
     }
 
     /** The size a file row shows; Properties and the rest show the same (issue #20). */
-    fun formatCompactFileSize(bytes: Long): String = formatBinaryFileSize(bytes)
+    /**
+     * MT Manager's compact size format: "0B", "512B", "1.50K", "18.74M", "191.27G" (no space,
+     * single-letter unit after bytes).
+     */
+    fun formatCompactFileSize(bytes: Long): String {
+        val units = arrayOf("K", "M", "G", "T", "P", "E")
+        val b = bytes.coerceAtLeast(0L)
+        if (b < 1024L) return "${b}B"
+        var value = b.toDouble() / 1024.0
+        var unit = 0
+        while (value >= 1023.995 && unit < units.lastIndex) {
+            value /= 1024.0
+            unit++
+        }
+        return String.format(java.util.Locale.ROOT, "%.2f%s", value, units[unit])
+    }
 
     fun shouldDeferThumbnailsDuringFling(
         thumbnailLoadMode: Int,

@@ -489,7 +489,7 @@ class TextEditorActivity : AppActivity() {
             view.findViewById<TextView>(R.id.openFilePath).text =
                 if (document.isDraftDocument) "" else document.documentPath?.toString().orEmpty()
             view.findViewById<ImageView>(R.id.openFileIcon).apply {
-                setImageResource(if (isCurrent) R.drawable.edit_icon else R.drawable.file_document_icon)
+                setImageResource(if (isCurrent) R.drawable.edit_icon else R.drawable.mt_ic_doc_24dp)
                 imageTintList = ColorStateList.valueOf(
                     if (isCurrent) accent else getColorByAttr(android.R.attr.textColorSecondary)
                 )

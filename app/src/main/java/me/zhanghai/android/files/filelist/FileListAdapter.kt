@@ -1216,25 +1216,26 @@ class FileListAdapter(
         cachedSizeForDims = fileListSize
         when (fileListSize) {
             1 -> {
-                cachedRowHeightPx = (52 * density).toInt()
+                cachedRowHeightPx = (48 * density).toInt()
                 cachedIconContainerPx = (42 * density).toInt()
-                cachedIconPx = (38 * density).toInt()
-                cachedNameSp = 14f
+                cachedIconPx = (36 * density).toInt()
+                cachedNameSp = 14.5f
                 cachedDescSp = 11.5f
             }
             2 -> {
-                cachedRowHeightPx = (62 * density).toInt()
+                cachedRowHeightPx = (56 * density).toInt()
                 cachedIconContainerPx = (48 * density).toInt()
-                cachedIconPx = (44 * density).toInt()
-                cachedNameSp = 15.5f
+                cachedIconPx = (42 * density).toInt()
+                cachedNameSp = 16f
                 cachedDescSp = 12.5f
             }
             else -> {
-                cachedRowHeightPx = (44 * density).toInt()
-                cachedIconContainerPx = (36 * density).toInt()
+                // MT Manager dark classic row metrics (matches MT's 28dp badge in a 40dp row).
+                cachedRowHeightPx = (40 * density).toInt()
+                cachedIconContainerPx = (38 * density).toInt()
                 cachedIconPx = (32 * density).toInt()
                 cachedNameSp = 13f
-                cachedDescSp = 11f
+                cachedDescSp = 10.5f
             }
         }
         cachedRowPaddingPx = (4 * density).toInt()
@@ -1262,9 +1263,8 @@ class FileListAdapter(
         }
         val currentPalette = palette
         if (currentPalette != null) {
-            holder.nameText.setTextColor(
-                if (isParentDir) currentPalette.textSecondary else currentPalette.filePrimaryText
-            )
+            // MT draws ".." in the same bright file name color as every other row.
+            holder.nameText.setTextColor(currentPalette.filePrimaryText)
             holder.descriptionText?.setTextColor(currentPalette.textSecondary)
             holder.sizeText?.setTextColor(currentPalette.textSecondary)
             ImageViewCompat.setImageTintList(
@@ -1426,7 +1426,8 @@ class FileListAdapter(
             binding.nameText,
             binding.descriptionText,
             binding.menuButton,
-            binding.sizeText
+            // MT puts the compact size right after the date in descriptionText, not on the far right.
+            null
         )
 
         constructor(binding: FileItemGridBinding) : this(

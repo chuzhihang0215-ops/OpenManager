@@ -248,6 +248,7 @@ open class FileListActivity : AppActivity() {
         (::fragmentA.isInitialized && fragment === fragmentA)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        applyMtDarkClassicPresetOnce()
         super.onCreate(savedInstanceState)
 
         setContentView(R.layout.file_list_activity)
@@ -314,6 +315,7 @@ open class FileListActivity : AppActivity() {
 
         tvPathTitle = findViewById(R.id.tvPathTitle)
         tvStatsSubtitle = findViewById(R.id.tvStatsSubtitle)
+        mainToolbar.post { alignPathTitleStart() }
         etQuickFilter = findViewById(R.id.etQuickFilter)
         btnQuickFilterClose = findViewById(R.id.btnQuickFilterClose)
         btnQuickFilterClose.setOnClickListener { closeQuickFilter() }
@@ -2492,9 +2494,7 @@ open class FileListActivity : AppActivity() {
      * white drawables and disappeared on the light theme's white menu.
      */
     private fun tintMenuIcons(menu: android.view.Menu, anchor: View) {
-        val color = com.google.android.material.color.MaterialColors.getColor(
-            anchor, androidx.appcompat.R.attr.colorControlNormal
-        )
+        val color = OpenManagerPalette.from(this).iconTint
         for (i in 0 until menu.size()) {
             val item = menu.getItem(i)
             if (item.itemId in COLORED_MENU_ICONS) continue
@@ -2674,6 +2674,7 @@ open class FileListActivity : AppActivity() {
                     top = 0,
                     right = insetRight
                 )
+                mainToolbar.post { alignPathTitleStart() }
                 // Insets add to the header's own padding; replacing it put the logo on the edge.
                 findViewById<View>(R.id.layoutDrawerHeader)?.updatePadding(
                     left = drawerHeaderBasePadding[0] + insetLeft,
@@ -2719,18 +2720,10 @@ open class FileListActivity : AppActivity() {
         // it, a241). Swapping both panels stays in the ⋮ menu and as a long-press action.
         btnBottomSwap.setOnClickListener { syncOtherPanel() }
 
-        // Home always takes the active panel to the phone's local home (leaving any VPS and
-        // releasing its SFTP connection instead of jumping to the VPS's own home folder).
+        // ↑: MT Manager's "返回上级" button — goes up one folder in the active panel.
+        // Long press opens path jump (MT's 路径跳转), configured via BottomBarLongPress.
         btnBottomHome.setOnClickListener {
-            val current = runCatching { activeFragment.currentPath }.getOrNull()
-            if (current?.sftpAuthority != null) {
-                leaveRemote(activeFragment)
-            } else {
-                val home = localHomeFor(activeFragment)
-                if (home != current) {
-                    activeFragment.navigateTo(home)
-                }
-            }
+            activeFragment.navigateUp()
         }
         // Long press: what the user chose for each button (Home: bookmarks by default); a button
         // without one asks what it should do.
@@ -3563,6 +3556,56 @@ open class FileListActivity : AppActivity() {
         }
     }
 
+    /**
+     * MT dark classic preset, applied once per install (including upgrades from stock OpenManager that
+     * may already have persisted night mode / row size / max-lines preferences). Afterwards the user
+     * can change themes and settings freely without them being reset on every launch.
+     */
+    private fun applyMtDarkClassicPresetOnce() {
+        try {
+            val guardPrefs = getSharedPreferences("mt_dark_classic_mod", MODE_PRIVATE)
+            if (guardPrefs.getBoolean("preset_v1_applied", false)) return
+            Settings.NIGHT_MODE.putValue(me.zhanghai.android.files.theme.night.NightMode.ON)
+            Settings.BLACK_NIGHT_MODE.putValue(false)
+            Settings.MATERIAL_DESIGN_3.putValue(false)
+            Settings.THEME_COLOR.putValue(me.zhanghai.android.files.theme.custom.ThemeColor.COLOR_PRIMARY)
+            Settings.FILE_ICON_STYLE.putValue("0")
+            Settings.UI_ICON_STYLE.putValue("0")
+            Settings.FILE_LIST_SIZE.putValue("0")
+            Settings.MAX_LINES_FILE_NAME.putValue("1")
+            Settings.FILE_NAME_ELLIPSIZE.putValue(android.text.TextUtils.TruncateAt.MIDDLE)
+            Settings.DISABLE_PERMISSION_IN_FILE_LIST.putValue(true)
+            Settings.ADD_BOTTOM_MARGIN.putValue(false)
+            Settings.DUAL_PANEL_CONTRAST.putValue("0")
+            Settings.ACTIVE_PANEL_LINE.putValue(false)
+            BottomBarLongPress.set(this, BottomBarLongPress.Button.HOME, BottomBarLongPress.Action.JUMP_PATH)
+            BottomBarLongPress.set(this, BottomBarLongPress.Button.SWAP, BottomBarLongPress.Action.QUICK_FILTER)
+            guardPrefs.edit().putBoolean("preset_v1_applied", true).apply()
+        } catch (_: Throwable) {
+            // Never block app startup if a preference fails to persist.
+        }
+    }
+
+    /** Puts the path title (and stats subtitle under it) at MT's exact left offset (~62.5dp from screen left). */
+    private fun alignPathTitleStart() {
+        if (!::mainToolbar.isInitialized) return
+        val lp = findViewById<View>(R.id.layoutPathTitle) ?: return
+        val root = findViewById<View>(R.id.activityRoot) ?: return
+        lp.post {
+            if (isFinishing || isDestroyed) return@post
+            val rootLoc = IntArray(2)
+            val lpLoc = IntArray(2)
+            root.getLocationOnScreen(rootLoc)
+            lp.getLocationOnScreen(lpLoc)
+            val desiredLeftPx = (62.5f * resources.displayMetrics.density).toInt()
+            val currentTextLeftInRoot = lpLoc[0] - rootLoc[0] + lp.paddingLeft
+            val delta = desiredLeftPx - currentTextLeftInRoot
+            if (kotlin.math.abs(delta) >= 1) {
+                lp.updatePadding(left = (lp.paddingLeft + delta).coerceAtLeast(0))
+            }
+        }
+    }
+
     private fun applyVisualTheme() {
         val themeRevision = me.zhanghai.android.files.extensions.OmThemeManager.revision
         val palette = OpenManagerPalette.from(this)
@@ -3982,8 +4025,8 @@ open class FileListActivity : AppActivity() {
             lifecycleScope.launch(Dispatchers.IO) {
                 val res = try {
                     val stat = StatFs(android.os.Environment.getExternalStorageDirectory().path)
-                    val available = formatBinaryFileSize(stat.availableBytes, short = true).replace(" ", "")
-                    val total = formatBinaryFileSize(stat.totalBytes, short = true).replace(" ", "")
+                    val available = FileListEngine.formatCompactFileSize(stat.availableBytes)
+                    val total = FileListEngine.formatCompactFileSize(stat.totalBytes)
                     getString(R.string.om_stats_disk, available, total)
                 } catch (_: Exception) {
                     cachedDiskStats
@@ -4035,12 +4078,14 @@ open class FileListActivity : AppActivity() {
         }
     }
 
-    /** ">" is dimmed when the active panel has nothing to go forward to. */
+    /** "<" and ">" dim to MT's disabled grey when there is no back/forward step for the active panel. */
     private fun updateForwardButton() {
         if (!::btnBottomForward.isInitialized) return
         val canForward = try { activeFragment.canNavigateForward } catch (_: Exception) { false }
         btnBottomForward.isEnabled = canForward
         btnBottomForward.alpha = if (canForward) 1f else 0.35f
+        val canBack = try { activeFragment.canNavigateUp } catch (_: Exception) { false }
+        btnBottomBack.alpha = if (canBack) 1f else 0.35f
     }
 
     private fun updateMainToolbarNavigationIcon() {
@@ -4049,10 +4094,9 @@ open class FileListActivity : AppActivity() {
 
         val selectedCount = try { activeFragment.selectedFiles.size } catch (e: Exception) { 0 }
         val isSelection = selectedCount > 0
-        val canNavigateUp = try { activeFragment.canNavigateUp } catch (e: Exception) { false }
-
         if (::btnMainBack.isInitialized) {
-            btnMainBack.visibility = if (!isSelection && canNavigateUp) View.VISIBLE else View.GONE
+            // MT's main bar shows only ☰, path and ⋮; going up lives on the bottom bar's ↑ button.
+            btnMainBack.visibility = View.GONE
         }
         updateForwardButton()
 
@@ -4592,6 +4636,7 @@ open class FileListActivity : AppActivity() {
                 Settings.FILE_LIST_SHOW_HIDDEN_FILES.putValue(!Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat)
             BottomBarLongPress.Action.SORT -> activeFragment.showSortOptionsDialog()
             BottomBarLongPress.Action.SWAP_PANELS -> swapPanels()
+            BottomBarLongPress.Action.JUMP_PATH -> showJumpToPathDialog()
         }
     }
 
@@ -5185,7 +5230,7 @@ open class FileListActivity : AppActivity() {
             R.id.drawerItemConnections, R.id.drawerItemStore, R.id.drawerItemRecycleBin
         )
         /** Menu entries whose icons keep their own colors. */
-        private val COLORED_MENU_ICONS = setOf(R.id.mt_menu_search_text, R.id.mt_menu_export_file_list)
+        private val COLORED_MENU_ICONS: Set<Int> = emptySet()
         const val EXTRA_SHOW_APKTOOL_PROGRESS = "me.zhanghai.android.files.filelist.extra.SHOW_APKTOOL_PROGRESS"
         const val EXTRA_NAVIGATE_TO_PATH = "me.zhanghai.android.files.filelist.extra.NAVIGATE_TO_PATH"
         const val EXTRA_HIGHLIGHT_FILE_PATH = "me.zhanghai.android.files.filelist.extra.HIGHLIGHT_FILE_PATH"

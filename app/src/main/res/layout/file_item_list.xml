@@ -10,20 +10,20 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/itemLayout"
     android:layout_width="match_parent"
-    android:layout_height="44dp"
+    android:layout_height="40dp"
     android:foreground="?selectableItemBackground"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
     <FrameLayout
         android:id="@+id/iconLayout"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_marginStart="6dp"
-        android:layout_marginEnd="4dp"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_marginStart="0dp"
+        android:layout_marginEnd="0dp"
         android:clipToPadding="false"
         android:duplicateParentState="true"
-        android:padding="2dp">
+        android:padding="0dp">
 
         <me.zhanghai.android.files.ui.LiteDisabledAlphaImageView
             android:id="@+id/iconImage"
@@ -84,10 +84,11 @@
             android:id="@+id/nameText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:includeFontPadding="false"
             android:duplicateParentState="true"
             android:marqueeRepeatLimit="marquee_forever"
             android:singleLine="true"
-            android:textColor="#EAEAEA"
+            android:textColor="#DDDDDD"
             android:textSize="13sp" />
 
         <!-- Date (and permissions) on the left, cut if needed; the size on the right, always
@@ -104,14 +105,16 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:duplicateParentState="true"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="#888888"
-                android:textSize="11sp" />
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:layout_marginTop="1.5dp"
+            android:includeFontPadding="false"
+            android:textColor="#9C9C9C"
+            android:textSize="10.5sp" />
 
-            <TextView
-                android:id="@+id/sizeText"
-                android:layout_width="wrap_content"
+        <TextView
+            android:id="@+id/sizeText"
+            android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:duplicateParentState="true"

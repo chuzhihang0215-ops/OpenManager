@@ -316,7 +316,7 @@
                     android:id="@+id/ivExportIcon"
                     android:layout_width="22dp"
                     android:layout_height="22dp"
-                    android:src="@drawable/file_document_icon"
+                    android:src="@drawable/mt_ic_doc_24dp"
                     app:tint="#E0E0E0" />
 
                 <TextView

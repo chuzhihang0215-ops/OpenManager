@@ -72,7 +72,7 @@ object FileIconHelper {
         return if (FileIconStyles.isDetailed(style)) {
             FileIconStyles.folderIcon(file.name, style)
         } else {
-            FileIconStyles.styled(R.drawable.file_directory_thumbnail, style)
+            R.drawable.file_directory_icon
         }
     }
 

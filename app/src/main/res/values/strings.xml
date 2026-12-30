@@ -3299,6 +3299,8 @@
     <string name="om_remote_files_error_lost">The connection with %1$s was lost. Check that the session is still connected and try again.</string>
     <string name="om_remote_files_error_denied">The server does not allow reading that folder with this user.</string>
     <string name="om_action_home_dir">Home</string>
+    <string name="om_action_go_up">Go up</string>
+    <string name="om_long_press_action_jump_path">Jump to path</string>
     <string name="om_guard_reason_kernel_mismatch">The module does not fit this kernel: %1$s</string>
     <string name="om_guard_reason_unprivileged">Without root Android protects the system</string>
     <string name="om_guard_reason_no_policy">No deletion rule for this script</string>
@@ -3414,7 +3416,7 @@
     <string name="om_bookmark_exists">This folder is already in your bookmarks</string>
     <string name="om_bookmark_added_hint">Bookmark added. Swipe up on the bottom bar to see your bookmarks.</string>
     <string name="om_stats_folders_files">Folders: %1$d  Files: %2$d</string>
-    <string name="om_stats_disk">Disk: %1$s/%2$s</string>
+    <string name="om_stats_disk">Storage: %1$s/%2$s</string>
     <string name="om_props_folders_files_size">Folders: %1$d · Files: %2$d (%3$s)</string>
     <string name="om_all_files_access_message">OpenManager needs access to all files to manage, copy, move, create and edit the files on your device.</string>
     <string name="om_grant_permission">Grant permission</string>
